@@ -41,14 +41,22 @@
     background: rgba(3, 14, 22, .8);
 }
 
-.fortune-share-buttons button:disabled { opacity: .65; cursor: progress; }
+.fortune-share-buttons button[aria-disabled="true"] { opacity: .65; cursor: progress; }
 .fortune-share p { margin: 0; }
 .fortune-share [role="status"] { color: var(--accent); }
+.fortune-share-compare {
+    margin: 16px auto 0;
+    max-width: 520px;
+}
+.fortune-share-compare .small-action { margin-bottom: 6px; }
 .fortune-share textarea {
     margin-top: 8px;
     width: 100%;
     padding: 8px;
     font-size: 16px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    resize: vertical;
     color: #edf4f6;
     background: #0b191e;
     border: 1px solid var(--accent);
@@ -61,7 +69,31 @@
     line-height: 44px;
     font-size: 14px;
 }
-.fortune-share-preview img { margin: 0 auto; width: 100%; max-width: 420px; }
+.fortune-share-options {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 auto 12px;
+}
+.fortune-share-options :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--accent);
+    font-size: 14px;
+}
+.fortune-share-options :is(button, a):hover { border-color: var(--accent); }
+.fortune-share-preview img {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 420px;
+    -webkit-touch-callout: default;
+}
 
 @media (max-width: 480px) {
     .fortune-share-buttons { gap: 5px; }

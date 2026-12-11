@@ -8,6 +8,9 @@ export type Phase = typeof sceneElements[SceneId];
 
 export const directions = ['正北', '东北', '正东', '东南', '正南', '西南', '正西', '西北'] as const;
 export const hours = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const;
+// 与上方顺序对应，供契合计算和界面解签共用。
+export const directionPhases: readonly Phase[] = ['水', '土', '木', '木', '火', '土', '金', '金'];
+export const hourPhases: readonly Phase[] = ['水', '土', '木', '木', '土', '火', '火', '土', '金', '金', '土', '水'];
 export type Verse = { title: string; poem: string; meaning: string; place: string; ritual: string };
 
 export interface FortuneRequest {
@@ -44,6 +47,15 @@ export interface FortuneReport extends Required<Omit<FortuneRequest, 'compare'>>
     affinityLabel: '天时地利' | '顺势而行' | '静候潮生';
     bestDirection: number;
     bestHour: number;
+    explanation: {
+        stem: Phase;
+        season: Phase;
+        base: number; // 原始日分折算后的基础项，精确到 0.1 分
+        stemBonus: number;
+        seasonBonus: number;
+        factors: [number, number, number, number, number]; // 向对人、时对人、向对景、时对景、时对日干
+        bestAffinity: number;
+    };
     verse: Verse;
     verseNumber: number;
     days: DayScore[];

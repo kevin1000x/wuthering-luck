@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { directions, type SceneId } from '@/lib/contract';
 import { scenes } from '@/lib/scenes';
 
@@ -88,14 +88,54 @@ interface CompassProps {
     spinning?: boolean;
 }
 
+type Gesture = { pointerId: number; startX: number; startY: number; moved: boolean };
+
+function pointerAngle(e: PointerEvent<HTMLButtonElement>, gesture: Gesture) {
+    // 轻触时只看相对按下点的位移。拖动一旦开始，回到盘心松手就取消定向。
+    if (!gesture.moved && Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) < 8) return;
+    gesture.moved = true;
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - (box.left + box.width / 2);
+    const y = e.clientY - (box.top + box.height / 2);
+    if (Math.hypot(x, y) > box.width / 8) return Math.atan2(x, -y) * 180 / Math.PI;
+}
+
 export default function Compass({ scene, value, onSelect, onActivate, spinning }: CompassProps) {
     const id = useId().replace(/:/g, '');
     const [dragAngle, setDragAngle] = useState<number>();
-    const dragging = useRef(false);
+    const gesture = useRef<Gesture | null>(null);
+    const buttons = useRef<Array<HTMLButtonElement | null>>([]);
     const angle = dragAngle ?? (value == null ? 28 : value * 45);
 
+    function cancelDrag() {
+        gesture.current = null;
+        setDragAngle(undefined);
+    }
+
+    function step(e: KeyboardEvent<HTMLButtonElement>, bearing?: number) {
+        if (spinning || e.altKey || e.ctrlKey || e.metaKey) return;
+        const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1
+            : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (!delta) return;
+        e.preventDefault();
+        cancelDrag();
+        const start = bearing ?? value ?? (delta > 0 ? -1 : 0);
+        const next = (start + delta + 8) % 8;
+        onSelect(next);
+        if (bearing != null) buttons.current[next]?.focus({ preventScroll: true });
+    }
+
     return (
-        <div className={`luopan ${spinning ? 'is-casting' : ''}`} role="group" aria-label="定向罗盘">
+        <div className={`luopan ${spinning ? 'is-casting' : ''}`} role="group" aria-label="定向罗盘"
+            aria-describedby={id + '-help'}
+            onPointerDownCapture={e => {
+                if (gesture.current && e.pointerId !== gesture.current.pointerId) {
+                    cancelDrag();
+                    e.stopPropagation();
+                }
+            }}>
+            <span className="sr-only" id={id + '-help'}>左右或上下方向键切换方位。聚焦盘心后按回车或空格求签。</span>
+            <span className="sr-only" role="status">{value == null ? '随缘定向' : '当前方位' + directions[value]}</span>
             <svg viewBox="-300 -300 600 600" aria-hidden="true" className="dial">
                 <defs>
                     <radialGradient id={id + '-glass'}>
@@ -126,30 +166,35 @@ export default function Compass({ scene, value, onSelect, onActivate, spinning }
             {indices.map(i => {
                 const theta = i * Math.PI / 4;
                 return <button key={i} type="button" className="bearing" aria-pressed={i === value}
+                    ref={button => { buttons.current[i] = button; }}
+                    tabIndex={i === (value ?? 0) ? 0 : -1} onKeyDown={e => step(e, i)}
                     aria-label={`${directions[i]} · ${names[i]}卦`} onClick={() => onSelect(i)} disabled={spinning}
                     style={{left: 50 + 35 * Math.sin(theta) + '%', top: 50 - 35 * Math.cos(theta) + '%'}}>
                     {bearings[i]}
                 </button>;
             })}
             <button className="dial-center" type="button" aria-label="拖动指针定向，点击中心求签" disabled={spinning}
+                onKeyDown={e => step(e)}
                 onPointerDown={e => {
-                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    if (spinning || !e.isPrimary || e.button !== 0) return;
                     e.currentTarget.setPointerCapture(e.pointerId);
-                    dragging.current = true;
+                    gesture.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
                 }}
                 onPointerMove={e => {
-                    if (!dragging.current) return;
-                    const box = e.currentTarget.getBoundingClientRect();
-                    const x = e.clientX - (box.x + box.width / 2);
-                    const y = e.clientY - (box.y + box.height / 2);
-                    if (Math.hypot(x, y) > box.width / 4) setDragAngle(Math.atan2(x, -y) * 180 / Math.PI);
+                    const active = gesture.current;
+                    if (active?.pointerId === e.pointerId) setDragAngle(pointerAngle(e, active));
                 }}
-                onPointerCancel={() => { dragging.current = false; setDragAngle(undefined); }}
-                onPointerUp={() => {
-                    dragging.current = false;
-                    if (dragAngle != null) onSelect((Math.round(dragAngle / 45) + 8) % 8);
-                    else onActivate();
-                    setDragAngle(undefined);
+                onPointerCancel={e => { if (gesture.current?.pointerId === e.pointerId) cancelDrag(); }}
+                onLostPointerCapture={e => { if (gesture.current?.pointerId === e.pointerId) cancelDrag(); }}
+                onPointerUp={e => {
+                    const active = gesture.current;
+                    if (active?.pointerId !== e.pointerId) return;
+                    cancelDrag();
+                    if (spinning || !e.isPrimary || e.button !== 0) return;
+                    // 松手坐标可能比最后一帧的移动事件更新。
+                    const finalAngle = pointerAngle(e, active);
+                    if (finalAngle != null) onSelect((Math.round(finalAngle / 45) + 8) % 8);
+                    else if (!active.moved) onActivate();
                 }}
                 onClick={e => { if (e.detail === 0) onActivate(); }}
             />

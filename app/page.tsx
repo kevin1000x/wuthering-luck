@@ -1,14 +1,14 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { CircleUserRound, Feather, SunMoon, X } from 'lucide-react';
 import Navbar, { Modal } from '@/components/Navbar';
 import Choices from '@/components/Choices';
 import Compass from '@/components/Compass';
 import { Scenery, SceneTabs } from '@/components/Scenery';
-import { hours, type SceneId } from '@/lib/contract';
-import { isValidUid, getLocalDateStr } from '@/lib/dailyLuck';
+import { directions, directionPhases, hours, sceneElements, type SceneId } from '@/lib/contract';
+import { isValidUid, getLocalDateStr } from '@/lib/identity';
 import { currentHour, isScene, readNickname, scenes, setNickname } from '@/lib/scenes';
 import { reportUrl, saveRecentUid } from '@/lib/record';
 
@@ -24,7 +24,7 @@ function DayMark() {
             const n = Number(lunar.find(part => part.type === 'day')?.value);
             const digit = '十一二三四五六七八九'[n % 10];
             const date = n <= 10 ? '初' + digit : n === 20 ? '二十' : n === 30 ? '三十' : (n < 20 ? '十' : '廿') + digit;
-            const prefix = month && n ? month + date : getLocalDateStr(now);
+            const prefix = month?.endsWith('月') && n && n <= 30 ? month + date : getLocalDateStr(now);
             setDay(prefix + '  ·  ' + hours[currentHour(now)] + '时');
         };
         update();
@@ -47,7 +47,9 @@ export default function Home() {
     const [error, setError] = useState('');
     const [direction, setDirection] = useState<number>();
     const [hour, setHour] = useState<number>();
-    const [casting, setCasting] = useState(false);
+    const [animating, setAnimating] = useState(false);
+    const [pending, startTransition] = useTransition();
+    const casting = animating || pending;
     const uidInput = useRef<HTMLInputElement>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -68,13 +70,14 @@ export default function Home() {
         }
         setError('');
         setUid(target);
-        setCasting(true);
-        saveRecentUid(target);
-        if (nickname !== undefined) setNickname(target, nickname);
+        setAnimating(true);
         const url = reportUrl({ v: 2, scene, uid: target, date: getLocalDateStr(), direction, hour });
+        router.prefetch('/report');
         timer.current = setTimeout(() => {
-            router.push(url);
-            setCasting(false);
+            saveRecentUid(target);
+            if (nickname !== undefined) setNickname(target, nickname);
+            startTransition(() => router.push(url));
+            setAnimating(false);
         }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 820);
     }
 
@@ -89,24 +92,25 @@ export default function Home() {
 
     return (
         <Scenery scene={scene}>
-            <Navbar scene={scene} onRecent={id => cast(id)}/>
+            <Navbar scene={scene} onRecent={id => cast(id)} busy={casting}/>
             <main className="hero">
                 <div className="intro">
                     <DayMark />
                     <h1>听潮问签<span className="seal">鸣潮</span></h1>
-                    <p className="tagline">潮起有时，万象有声。</p>
+                    <p className="tagline">{scenes[scene].motif}。</p>
                     <form onSubmit={e => { e.preventDefault(); cast(targetUid, editedName); }}>
                         <fieldset disabled={casting}>
                             <div className={`uid-field ${error ? 'invalid' : ''}`}>
                                 <CircleUserRound size={20}/>
                                 <input ref={uidInput} aria-label="游戏 UID" value={uid} aria-invalid={!!error}
-                                    inputMode="numeric" maxLength={12} autoComplete="off" placeholder="输入鸣潮 UID（6–12 位数字）"
+                                    aria-describedby={error ? 'uid-error' : undefined}
+                                    inputMode="numeric" enterKeyHint="go" autoComplete="off" placeholder="输入鸣潮 UID（6–12 位数字）"
                                     onChange={e => { setUid(e.target.value); setError(''); }} />
                                 <button type="button" aria-label="设置昵称" onClick={() => setEditing(true)}>
                                     <Feather size={16}/><span>{name || '昵称'}</span>
                                 </button>
                             </div>
-                            {error && <p role="alert" className="input-error">{error}</p>}
+                            {error && <p role="alert" id="uid-error" className="input-error">{error}</p>}
                             <Choices direction={direction} hour={hour} onDirection={setDirection} onHour={setHour}/>
                             <button className="invoke" type="submit">
                                 <span aria-hidden="true"/>{casting ? scenes[scene].action : (direction == null && hour == null ? '一键摇签' : '起盘求签')}<span aria-hidden="true"/>
@@ -117,6 +121,10 @@ export default function Home() {
                 <div className="dial-wrap">
                     <Compass scene={scene} value={direction} onSelect={setDirection}
                         onActivate={() => cast(targetUid, editedName)} spinning={casting}/>
+                    <div className="compass-guide" aria-live="polite">
+                        {direction == null ? '拖动指针定向，轻点盘心求签' :
+                            <><b>{directions[direction]}属{directionPhases[direction]}</b><i/>{scenes[scene].name}属{sceneElements[scene]}</>}
+                    </div>
                 </div>
             </main>
             <div className="destinations">

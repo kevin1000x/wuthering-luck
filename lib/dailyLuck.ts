@@ -1,6 +1,8 @@
 /**
  * 每日基础值与七十连。V2 的节气和五行加成由服务端 lib/fortune 单独计算。
  */
+import { getLocalDateStr } from './identity';
+export { getLocalDateStr, isValidUid } from './identity';
 
 // ==================== 类型定义 ====================
 
@@ -87,26 +89,6 @@ export function getCharacterImageSlug(name: string): string | undefined {
         OFF_BANNER_FIVE_STAR_POOL[name] ??
         FOUR_STAR_POOL[name]
     );
-}
-
-// ==================== 日期工具 ====================
-
-/** UID 校验：6-12 位纯数字 */
-export function isValidUid(value: string): boolean {
-    return /^\d{6,12}$/.test(value);
-}
-
-/**
- * 本地时区日期字符串 YYYY-MM-DD。
- * 全站统一用本地日期而非 UTC：运势应在用户当地午夜翻转，
- * 而不是 UTC 午夜（对中国用户即早上 8 点）。
- */
-export function getLocalDateStr(date?: Date): string {
-    const d = date ?? new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
 }
 
 // ==================== 哈希与随机数生成 ====================

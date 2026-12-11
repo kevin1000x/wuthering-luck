@@ -7,7 +7,7 @@ import Image from 'next/image';
 
 export function Scenery({ scene, children, report = false }: { scene: SceneId; children: ReactNode; report?: boolean }) {
     return <div className={report ? 'experience report' : 'experience home'} data-scene={scene}
-        style={{'--accent': scenes[scene].accent} as CSSProperties}>
+        style={{'--accent': scenes[scene].accent, '--landscape': `url('/scenes/${scene}.webp')`} as CSSProperties}>
         <div className="scenic-bg" aria-hidden="true">
             <Image key={scene} src={`/scenes/${scene}.webp`} alt="" fill unoptimized priority />
         </div>

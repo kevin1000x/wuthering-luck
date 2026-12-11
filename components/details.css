@@ -152,12 +152,29 @@
 }
 
 /* 七个时间点。图形与数字分别定位，窄屏下也无需旋转标签。 */
+.week-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.week-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 22px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.week-stats div + div { border-left: 1px solid var(--border); }
+.week-stats dd { font: 28px/1.35 Georgia, serif; color: var(--accent); margin-top: 4px; }
+
 .week-graph {
     position: relative;
-    margin: 58px 0 61px;
+    margin: 48px 0 54px;
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    height: 118px;
+    flex: 1 0 150px;
     color: var(--accent);
     font-variant-numeric: tabular-nums;
     background: repeating-linear-gradient(to top, rgb(255 255 255 / .1) 0 1px, transparent 1px 25%);
@@ -200,42 +217,71 @@
 
 .month-heat {
     display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: clamp(2px, .4vw, 6px);
-    margin: 24px 0 14px;
-}
-
-.month-heat button {
-    position: relative;
-    background: color-mix(in srgb, currentColor 18%, transparent);
-    border: 1px solid transparent;
-    border-radius: 2px;
-    min-height: 38px;
-    font-size: 13px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: clamp(3px, .5vw, 6px);
+    margin: 18px 0;
     font-variant-numeric: tabular-nums;
+    text-align: center;
 }
 
+.month-heat > span { color: var(--muted); font-size: 12px; padding-bottom: 3px; }
+.month-heat button {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    border: 1px solid transparent;
+    border-radius: 3px;
+    min-height: 46px;
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.month-heat time { color: #eef5fa; }
+.month-heat .month-start { font-weight: 600; }
+.month-heat button:has(.month-start) { border-top-color: var(--accent); }
+.month-heat small { font-size: 11px; white-space: nowrap; }
 .month-heat button:hover, .month-heat button[aria-pressed="true"] {
     border-color: currentColor;
-    background: color-mix(in srgb, currentColor 28%, transparent);
+    background: color-mix(in srgb, currentColor 20%, transparent);
 }
 
-.month-heat span {
+.month-heat button:focus-visible { outline-offset: 1px; }
+.month-heat i {
     position: absolute;
     width: 4px;
     height: 4px;
     background: currentColor;
-    top: 4px;
-    right: 4px;
+    top: 3px;
+    right: 3px;
     transform: rotate(45deg);
 }
 
-.month-selection span:first-child { color: white; }
-.month-legend { gap: 4px; font-size: 11px; }
+.month-selection { gap: 8px; }
+.month-selection time { display: block; font-size: 12px; }
+.month-selection strong { font-size: 20px; line-height: 1.35; font-weight: 500; }
+.month-selection span { margin-left: 10px; font-size: 12px; color: var(--accent); }
+.month-selection button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 0 12px;
+    min-height: 42px;
+    border: 1px solid var(--gold-hair);
+    border-radius: 4px;
+    color: var(--gold);
+}
+.month-selection button:disabled { color: var(--muted); border-color: var(--border); cursor: default; }
+.month-selection button:hover:not(:disabled) { border-color: var(--gold); background: #e6bd7221; }
+.month-legend { gap: 4px; font-size: 12px; }
 .month-legend span { white-space: nowrap; }
 
 @media (max-width: 400px) {
     .pull-controls { font-size: 12px; gap: 4px; }
     .pull-controls button { padding-inline: 6px; }
-    .month-heat { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+    .month-legend { font-size: 11px; }
+    .month-heat .month-start { font-size: 12px; }
+    .month-selection button { padding-inline: 8px; }
 }

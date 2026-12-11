@@ -1,19 +1,6 @@
 import { strict as assert } from 'node:assert';
-import { test, type TestContext } from 'node:test';
-import { chromium } from 'playwright';
-
-async function start(t: TestContext, width: number) {
-    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-    t.after(() => browser.close());
-    const page = await browser.newPage({
-        baseURL: process.env.WL_ORIGIN ?? 'http://localhost:3000',
-        viewport: { width, height: 900 },
-        reducedMotion: 'reduce',
-        locale: 'zh-CN',
-    });
-    page.setDefaultTimeout(15000);
-    return page;
-}
+import { test } from 'node:test';
+import { start } from './browser';
 
 test('换场景采用面板上新选的方位和时辰，保留日分与七十连', async t => {
     const page = await start(t, 1440);

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { BookOpen, ChevronRight, History, X } from 'lucide-react';
-import { loadRecentUids, relativeDayLabel, type RecentUid } from '@/lib/record';
+import { BookOpen, ChevronRight, History, Trash2, X } from 'lucide-react';
+import { loadRecentUids, removeRecentUid, relativeDayLabel, type RecentUid } from '@/lib/record';
 import { scenes } from '@/lib/scenes';
 import type { SceneId } from '@/lib/contract';
 
@@ -41,16 +41,18 @@ export function Brand() {
     </span>;
 }
 
-export default function Navbar({ scene, onRecent }: {scene: SceneId; onRecent: (uid: string) => void}) {
+export default function Navbar({ scene, onRecent, busy = false }: {scene: SceneId; onRecent: (uid: string) => void; busy?: boolean}) {
     const [modal, setModal] = useState<'guide' | 'recent'>();
     const [recent, setRecent] = useState<RecentUid[]>([]);
+    const [notice, setNotice] = useState('');
     const close = () => setModal(undefined);
     return (
         <header className="topbar">
             <Link href="/" aria-label="听潮问签首页"><Brand /></Link>
             <nav aria-label="问签工具">
-                <button onClick={() => {
+                <button disabled={busy} onClick={() => {
                     setRecent(loadRecentUids());
+                    setNotice('');
                     setModal('recent');
                 }} aria-label="最近查询"><History/><span>最近查询</span></button>
                 <i />
@@ -72,10 +74,28 @@ export default function Navbar({ scene, onRecent }: {scene: SceneId; onRecent: (
             </Modal>}
             {modal === 'recent' && <Modal title="最近查询" onClose={close}>
                 <p className="hint">仅保留本机最近 6 个 UID，点选即可查看今日签。</p>
-                {recent.length > 0 ? recent.map(r => <button key={r.uid} className="recent-item"
-                    onClick={() => { close(); onRecent(r.uid); }}>
-                    <span>UID {r.uid}</span><small>{relativeDayLabel(r.ts)}</small><ChevronRight size={16}/>
-                </button>) : <p className="empty">尚无查询记录</p>}
+                {recent.length > 0 ? recent.map(r => <div key={r.uid} className="recent-line">
+                    <button className="recent-item" onClick={() => { close(); onRecent(r.uid); }}>
+                        <span>UID {r.uid}</span><small>{relativeDayLabel(r.ts)}</small><ChevronRight size={16}/>
+                    </button>
+                    <button className="remove-recent" aria-label={`移除 UID ${r.uid} 的本机记录`}
+                        onClick={event => {
+                            const result = removeRecentUid(r.uid);
+                            if (!result.ok) {
+                                setNotice('无法移除，请检查浏览器的本地存储权限。');
+                                return;
+                            }
+                            const row = event.currentTarget.parentElement;
+                            const target = row?.nextElementSibling ?? row?.previousElementSibling;
+                            const next = target?.querySelector('button') ?? row?.closest('dialog')?.querySelector('button');
+                            setRecent(result.items);
+                            setNotice('已从本机最近查询中移除该 UID。');
+                            next?.focus();
+                        }}>
+                        <Trash2 size={16}/>
+                    </button>
+                </div>) : <p className="empty">尚无查询记录</p>}
+                <p className="hint" role="status">{notice}</p>
                 {process.env.NEXT_PUBLIC_CLOUD_SYNC === 'true' && <CloudSync/>}
             </Modal>}
         </header>

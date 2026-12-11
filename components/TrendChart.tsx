@@ -10,13 +10,21 @@ export default function TrendChart({ days }: { days: DayScore[] }) {
     const width = week.length * 20;
     const points = week.map(({ score }, i) => `${i * 20 + 10},${100 - score}`).join(' ');
     const peak = week.reduce((best, day) => day.score > best.score ? day : best);
+    const average = Math.round(week.reduce((sum, day) => sum + day.score, 0) / week.length);
+    const anchor = days[REPORT_INDEX];
+    const delta = anchor.score - days[REPORT_INDEX - 1].score;
 
     return (
-        <section className="report-panel" aria-label="七日运势">
+        <section className="report-panel week-panel" aria-label="七日运势">
             <div className="detail-heading">
                 <h2>七日运势</h2>
                 <span>{week[0].date.slice(5)} 至 {week[week.length - 1].date.slice(5)}</span>
             </div>
+            <dl className="week-stats">
+                <div><dt>七日均分</dt><dd>{average}</dd></div>
+                <div><dt>签日较前日</dt><dd>{delta > 0 ? '+' : ''}{delta}</dd></div>
+                <div><dt>七日最高</dt><dd>{peak.score}</dd></div>
+            </dl>
             <div className="week-graph">
                 <svg aria-hidden viewBox={`0 0 ${width} 100`} preserveAspectRatio="none">
                     <defs>
@@ -40,8 +48,8 @@ export default function TrendChart({ days }: { days: DayScore[] }) {
                 ))}
             </div>
             <p className="detail-foot">
-                最高 {peak.score} 分 · {peak.date.slice(5)}
-                {week[TREND_BEFORE].term && <span>签日逢{week[TREND_BEFORE].term}</span>}
+                <span>七日峰值 · {peak.date.slice(5)}</span>
+                {anchor.term && <span>签日逢{anchor.term}</span>}
             </p>
         </section>
     );

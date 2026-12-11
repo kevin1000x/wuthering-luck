@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { POST } from '../app/api/fortune/route';
 import * as history from '../app/api/fortune/history/route';
-import { directions, hours, sceneElements } from '../lib/contract';
+import { directions, directionPhases, hours, hourPhases, sceneElements } from '../lib/contract';
 import type { FortuneRequest, SceneId } from '../lib/contract';
 import { getFortuneReport } from '../lib/fortune';
 import { verses } from '../lib/verses';
@@ -27,9 +27,31 @@ test('立春交节换季，按日干与节气修正原始分数，子时不跨�
     assert.equal(report.score, Math.round(15 + 0.7 * 28 - 5 * 2 + 3 * 0));
     assert.equal(report.level, '平');
     assert.equal(report.affinity, 1 + 1 + 2 + 2 - 1);
+    assert.deepEqual(report.explanation, {
+        stem: '土', season: '木', base: 34.6, stemBonus: -10, seasonBonus: 0,
+        factors: [1, 1, 2, 2, -1], bestAffinity: 5,
+    });
     assert.equal(getFortuneReport({ ...sample, date: '2024-02-03' }).term, '大寒');
     assert.equal(getFortuneReport({ ...sample, direction: 4, hour: 6 }).affinity, 0);
     assert.equal(getFortuneReport({ ...sample, direction: 1, hour: 1 }).affinity, -5);
+});
+
+test('解签保留五项契合顺序，日分只在合计后取整并限制在 0–100 分', () => {
+    const other = getFortuneReport({ ...sample, scene: 'xuanfang', direction: 1, hour: 3 });
+    assert.equal(directionPhases[other.direction], '土');
+    assert.equal(hourPhases[other.hour], '木');
+    assert.deepEqual(other.explanation.factors, [-2, 0, 2, -1, -2]);
+    for (const [uid, date, base, score] of [
+        ['100018', '2024-02-04', 46.5, 46],
+        ['101078', '2026-12-14', 15, 0],
+        ['100568', '2026-12-14', 85, 100],
+    ] as const) {
+        const result = getFortuneReport({ ...sample, uid, date });
+        assert.equal(result.explanation.base, base);
+        const { stemBonus, seasonBonus } = result.explanation;
+        assert.equal(result.score, score);
+        assert.equal(result.score, Math.max(0, Math.min(100, Math.round(base + stemBonus + seasonBonus))));
+    }
 });
 
 test('五地各 96 种选择共用一个日分，吉时方位全局最优，签号和契合档次对应', () => {
@@ -46,6 +68,13 @@ test('五地各 96 种选择共用一个日分，吉时方位全局最优，签�
                 assert.equal(result.direction, direction);
                 assert.equal(result.hour, hour);
                 assert.equal(result.score, baseline.score);
+                const { base, stemBonus, seasonBonus, factors, bestAffinity } = result.explanation;
+                assert.equal(base, baseline.explanation.base);
+                assert.equal(stemBonus, baseline.explanation.stemBonus);
+                assert.equal(seasonBonus, baseline.explanation.seasonBonus);
+                assert.equal(Math.round(base + stemBonus + seasonBonus), result.score);
+                assert.equal(factors.reduce((sum, n) => sum + n, 0), result.affinity);
+                assert.equal(bestAffinity, auto.explanation.bestAffinity);
                 assert.equal(result.luckyElement, baseline.luckyElement);
                 assert.equal(result.bestDirection, auto.bestDirection);
                 assert.equal(result.bestHour, auto.bestHour);
@@ -57,6 +86,7 @@ test('五地各 96 种选择共用一个日分，吉时方位全局最优，签�
                 tiers.add(result.affinityLabel);
             }
         }
+        assert.equal(auto.explanation.bestAffinity, max);
         assert.equal(getFortuneReport({
             ...current, direction: auto.bestDirection, hour: auto.bestHour,
         }).affinity, max);

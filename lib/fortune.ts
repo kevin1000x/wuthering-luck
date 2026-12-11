@@ -1,13 +1,11 @@
 import { SolarDay } from 'tyme4ts';
-import { directions, hours, sceneElements, REPORT_INDEX, WINDOW_DAYS } from './contract';
+import { directions, directionPhases, hours, hourPhases, sceneElements, REPORT_INDEX, WINDOW_DAYS } from './contract';
 import type { DayScore, FortuneReport, FortuneRequest, Phase } from './contract';
 import { getDailyBase, hashToSeed, isValidUid } from './dailyLuck';
 import { verses } from './verses';
 
-// 以相生次序排列。方位和时辰下标分别从正北、子时开始。
+// 以相生次序排列。
 const phases: Phase[] = ['木', '火', '土', '金', '水'];
-const directionPhases: Phase[] = ['水', '土', '木', '木', '火', '土', '金', '金'];
-const hourPhases: Phase[] = ['水', '土', '木', '木', '土', '火', '火', '土', '金', '金', '土', '水'];
 const seasonPhases: Phase[] = ['木', '火', '金', '水'];
 
 function parseDay(date: string): SolarDay {
@@ -67,10 +65,13 @@ function calendar(day: SolarDay) {
 }
 
 function dailyScore(uid: string, personal: Phase, day: ReturnType<typeof calendar>) {
-    const base = getDailyBase(uid, day.date).luckScore;
-    const bonus = 5 * relation(day.stem, personal) + 3 * relation(day.season, personal);
+    const { luckScore, luckyElement } = getDailyBase(uid, day.date);
     // 先按十分计，避免 0.7 倍基础值遇到半分舍入误差。
-    return Math.max(0, Math.min(100, Math.round((150 + 7 * base + 10 * bonus) / 10)));
+    const base = (150 + 7 * luckScore) / 10;
+    const stemBonus = 5 * relation(day.stem, personal);
+    const seasonBonus = 3 * relation(day.season, personal);
+    const score = Math.max(0, Math.min(100, Math.round(base + stemBonus + seasonBonus)));
+    return { score, luckyElement, base, stemBonus, seasonBonus };
 }
 
 function level(score: number) {
@@ -86,30 +87,34 @@ function level(score: number) {
 function draw(request: FortuneRequest, personal: Phase, stem: Phase) {
     const scene = sceneElements[request.scene];
     const key = `v2:${request.uid}:${request.date}:${request.scene}`;
-    const scoreAt = (direction: number, hour: number) => {
-        const d = directionPhases[direction];
-        const h = hourPhases[hour];
-        return relation(d, personal) + relation(h, personal) +
-            relation(d, scene) + relation(h, scene) + relation(h, stem);
-    };
+    // 八方和十二时辰分别只算一次，推荐与当前签均取自相同的五项明细。
+    const byDirection = directionPhases.map(d => ({
+        person: relation(d, personal), scene: relation(d, scene),
+    }));
+    const byHour = hourPhases.map(h => ({
+        person: relation(h, personal), scene: relation(h, scene), stem: relation(h, stem),
+    }));
 
     // 吉时与吉方取同一最优组合，平分时独立散列打破平局，不受手动换选影响。
-    const pairs = directions.flatMap((_, direction) => hours.map((_, hour) => ({
-        direction, hour, affinity: scoreAt(direction, hour),
-    })));
+    const pairs = byDirection.flatMap((d, direction) => byHour.map((h, hour) => {
+        const factors: FortuneReport['explanation']['factors'] = [d.person, h.person, d.scene, h.scene, h.stem];
+        const affinity = factors.reduce((sum, value) => sum + value, 0);
+        return { direction, hour, factors, affinity };
+    }));
     const bestScore = Math.max(...pairs.map(pair => pair.affinity));
     const ties = pairs.filter(pair => pair.affinity === bestScore);
     const best = ties[hashToSeed(`${key}:best`) % ties.length];
     const automatic = pairs[hashToSeed(`${key}:auto`) % pairs.length];
     const direction = request.direction ?? automatic.direction;
     const hour = request.hour ?? automatic.hour;
-    const affinity = scoreAt(direction, hour);
+    const { affinity, factors } = pairs[direction * byHour.length + hour];
     const tier = affinity >= 4 ? 0 : affinity >= 0 ? 1 : 2;
     const labels = ['天时地利', '顺势而行', '静候潮生'] as const;
     const index = tier * 8 + hashToSeed(`${key}:verse:${direction}:${hour}`) % 8;
     return {
         direction, hour, affinity, affinityLabel: labels[tier],
         bestDirection: best.direction, bestHour: best.hour,
+        factors, bestAffinity: bestScore,
         verse: verses[request.scene][index], verseNumber: index + 1,
     };
 }
@@ -119,23 +124,25 @@ export function getFortuneReport(request: FortuneRequest): FortuneReport {
     const phase = personalPhase(uid);
     const anchor = parseDay(date);
     const today = calendar(anchor);
+    const { score, luckyElement, ...basis } = dailyScore(uid, phase, today);
+    const { factors, bestAffinity, ...reading } = draw(request, phase, today.stem);
     const days: DayScore[] = Array.from({ length: WINDOW_DAYS }, (_, i) => {
         const day = i === REPORT_INDEX ? today : calendar(anchor.next(i - REPORT_INDEX));
         return {
             date: day.date,
-            score: dailyScore(uid, phase, day),
+            score: i === REPORT_INDEX ? score : dailyScore(uid, phase, day).score,
             ...(day.onTerm && { term: day.term }),
         };
     });
-    const score = days[REPORT_INDEX].score;
     const report: FortuneReport = {
         v: 2, uid, date, scene, score, level: level(score), phase, days,
-        luckyElement: getDailyBase(uid, date).luckyElement,
+        luckyElement,
         ganzhi: today.ganzhi, term: today.term,
-        ...draw(request, phase, today.stem),
+        ...reading,
+        explanation: { stem: today.stem, season: today.season, ...basis, factors, bestAffinity },
     };
     if (compare) {
-        const other = dailyScore(compare, personalPhase(compare), today);
+        const other = dailyScore(compare, personalPhase(compare), today).score;
         report.comparison = { uid: compare, score: other, level: level(other) };
     }
     return report;
