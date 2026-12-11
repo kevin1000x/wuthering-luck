@@ -1,3 +1,5 @@
+'use client';
+
 import type { CSSProperties, ReactNode } from 'react';
 import { sceneIds, scenes } from '@/lib/scenes';
 import type { SceneId } from '@/lib/contract';

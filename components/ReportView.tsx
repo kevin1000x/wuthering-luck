@@ -15,6 +15,7 @@ import { getDailyPulls, getLocalDateStr, isValidUid } from '@/lib/dailyLuck';
 import { directions, sceneElements, type FortuneReport, type FortuneRequest } from '@/lib/contract';
 import { hourText, isScene, readNickname, scenes } from '@/lib/scenes';
 import { reportUrl, saveRecentUid } from '@/lib/record';
+import { scoreTone } from '@/lib/scoreTone';
 
 function parseLink(params: URLSearchParams): FortuneRequest | null {
     const uid = params.get('uid') ?? '';
@@ -91,7 +92,7 @@ function Sheet({report, navigate}: {report: FortuneReport; navigate: (input: For
     const [error, setError] = useState('');
     const current: FortuneRequest = {uid, scene, date, v: 2, direction: report.direction, hour: report.hour, compare: comparison?.uid};
     const pulls = getDailyPulls(uid, date);
-    const color = score >= 75 ? 'text-ww-gold' : score >= 50 ? 'text-ww-mint' : score >= 25 ? 'text-ww-amber' : 'text-ww-danger';
+    const color = scoreTone(score);
     const area = scenes[scene];
     const best = report.direction === report.bestDirection && report.hour === report.bestHour;
 
@@ -130,7 +131,7 @@ function Sheet({report, navigate}: {report: FortuneReport; navigate: (input: For
                 <span>{area.name}属{sceneElements[scene]} · {area.motif}</span>
             </div>
             <SceneTabs scene={scene} onChange={next => {
-                if (scene !== next) navigate({...current,scene:next});
+                if (scene !== next) navigate({...current, scene: next, direction, hour});
             }}/>
             <div className="change-controls">
                 <Choices direction={direction} hour={hour} onDirection={setDirection} onHour={setHour}/>

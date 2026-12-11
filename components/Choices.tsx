@@ -1,3 +1,5 @@
+'use client';
+
 import { ChevronDown, Clock3, Compass as CompassIcon } from 'lucide-react';
 import { directions, hours } from '@/lib/contract';
 import { currentHour, hourRange } from '@/lib/scenes';

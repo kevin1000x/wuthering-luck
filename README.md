@@ -45,6 +45,8 @@ npm run build
 npm start
 ```
 
+启动生产服务后，另开终端执行 `npx playwright install chromium` 和 `npm run test:e2e` 可检查跨场景换签和会话昵称。已有 Chromium 时直接指定 `CHROMIUM_PATH` 即可。默认使用本机 3000 端口，可通过 `WL_ORIGIN` 修改。
+
 ## 接口与数据
 
 `POST /api/fortune` 接收 JSON。示例包含可选的好友、方位、时辰参数，方向从正北开始顺时针编号 0–7，时辰从子时开始编号 0–11。省略其中一项或两项时自动补齐。日期范围为 1900–2100 年。

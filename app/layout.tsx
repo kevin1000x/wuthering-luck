@@ -1,8 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
-import './report.css';
-import '../components/details.css';
-import '../components/share.css';
 
 export const metadata: Metadata = {
     title: '听潮问签 · 鸣潮每日运势 | WutherLuck',

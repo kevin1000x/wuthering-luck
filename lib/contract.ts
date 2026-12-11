@@ -20,6 +20,13 @@ export interface FortuneRequest {
     v: 2;
 }
 
+// 近三十日含签日。趋势图复用历史最后三天，向后再推四天。
+export const HISTORY_DAYS = 30;
+export const REPORT_INDEX = HISTORY_DAYS - 1;
+export const TREND_BEFORE = 2;
+export const TREND_AFTER = 4;
+export const WINDOW_DAYS = HISTORY_DAYS + TREND_AFTER;
+
 export interface DayScore {
     date: string;
     score: number;
@@ -39,6 +46,6 @@ export interface FortuneReport extends Required<Omit<FortuneRequest, 'compare'>>
     bestHour: number;
     verse: Verse;
     verseNumber: number;
-    days: DayScore[]; // 报告日前 29 天至后 4 天
+    days: DayScore[];
     comparison?: { uid: string; score: number; level: string };
 }

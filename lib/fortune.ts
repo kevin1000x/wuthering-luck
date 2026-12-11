@@ -1,5 +1,5 @@
 import { SolarDay } from 'tyme4ts';
-import { directions, hours, sceneElements } from './contract';
+import { directions, hours, sceneElements, REPORT_INDEX, WINDOW_DAYS } from './contract';
 import type { DayScore, FortuneReport, FortuneRequest, Phase } from './contract';
 import { getDailyBase, hashToSeed, isValidUid } from './dailyLuck';
 import { verses } from './verses';
@@ -119,16 +119,15 @@ export function getFortuneReport(request: FortuneRequest): FortuneReport {
     const phase = personalPhase(uid);
     const anchor = parseDay(date);
     const today = calendar(anchor);
-    // 近 30 天含报告日，往后再推 4 天。趋势图和历史面板共用同一份数据。
-    const days: DayScore[] = Array.from({ length: 34 }, (_, i) => {
-        const day = i === 29 ? today : calendar(anchor.next(i - 29));
+    const days: DayScore[] = Array.from({ length: WINDOW_DAYS }, (_, i) => {
+        const day = i === REPORT_INDEX ? today : calendar(anchor.next(i - REPORT_INDEX));
         return {
             date: day.date,
             score: dailyScore(uid, phase, day),
             ...(day.onTerm && { term: day.term }),
         };
     });
-    const score = days[29].score;
+    const score = days[REPORT_INDEX].score;
     const report: FortuneReport = {
         v: 2, uid, date, scene, score, level: level(score), phase, days,
         luckyElement: getDailyBase(uid, date).luckyElement,

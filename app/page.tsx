@@ -38,7 +38,11 @@ export default function Home() {
     const router = useRouter();
     const [scene, setScene] = useState<SceneId>('jinzhou');
     const [uid, setUid] = useState('');
-    const [name, setName] = useState('');
+    const [draft, setDraft] = useState<{ uid?: string; name: string }>();
+    // 允许先起昵称再填 UID。已有 UID 的修改只作用于该玩家，空串表示主动清空。
+    const targetUid = uid.trim();
+    const editedName = draft && (!draft.uid || draft.uid === targetUid) ? draft.name : undefined;
+    const name = editedName ?? (isValidUid(targetUid) ? readNickname(targetUid) : '');
     const [editing, setEditing] = useState(false);
     const [error, setError] = useState('');
     const [direction, setDirection] = useState<number>();
@@ -55,7 +59,7 @@ export default function Home() {
         return () => clearTimeout(timer.current);
     }, [router]);
 
-    function cast(target: string, nickname: string) {
+    function cast(target: string, nickname?: string) {
         if (casting) return;
         if (!isValidUid(target)) {
             setError('请输入 6–12 位数字 UID');
@@ -66,7 +70,7 @@ export default function Home() {
         setUid(target);
         setCasting(true);
         saveRecentUid(target);
-        setNickname(target, nickname.trim());
+        if (nickname !== undefined) setNickname(target, nickname);
         const url = reportUrl({ v: 2, scene, uid: target, date: getLocalDateStr(), direction, hour });
         timer.current = setTimeout(() => {
             router.push(url);
@@ -76,19 +80,22 @@ export default function Home() {
 
     function editNickname(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        setName(String(new FormData(e.currentTarget).get('nickname') || '').trim());
+        setDraft({
+            uid: isValidUid(targetUid) ? targetUid : undefined,
+            name: String(new FormData(e.currentTarget).get('nickname') || '').trim(),
+        });
         setEditing(false);
     }
 
     return (
         <Scenery scene={scene}>
-            <Navbar scene={scene} onRecent={id => cast(id, readNickname(id))}/>
+            <Navbar scene={scene} onRecent={id => cast(id)}/>
             <main className="hero">
                 <div className="intro">
                     <DayMark />
                     <h1>听潮问签<span className="seal">鸣潮</span></h1>
                     <p className="tagline">潮起有时，万象有声。</p>
-                    <form onSubmit={e => { e.preventDefault(); cast(uid.trim(), name); }}>
+                    <form onSubmit={e => { e.preventDefault(); cast(targetUid, editedName); }}>
                         <fieldset disabled={casting}>
                             <div className={`uid-field ${error ? 'invalid' : ''}`}>
                                 <CircleUserRound size={20}/>
@@ -109,7 +116,7 @@ export default function Home() {
                 </div>
                 <div className="dial-wrap">
                     <Compass scene={scene} value={direction} onSelect={setDirection}
-                        onActivate={() => cast(uid.trim(), name)} spinning={casting}/>
+                        onActivate={() => cast(targetUid, editedName)} spinning={casting}/>
                 </div>
             </main>
             <div className="destinations">
