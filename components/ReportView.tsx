@@ -11,6 +11,7 @@ import PullResults from './PullResults';
 import HistoryHeatmap from './HistoryHeatmap';
 import TrendChart from './TrendChart';
 import Choices from './Choices';
+import HourTable from './HourTable';
 import { getDailyPulls } from '@/lib/dailyLuck';
 import { getLocalDateStr, isValidUid } from '@/lib/identity';
 import { sceneElements, type FortuneReport, type FortuneRequest } from '@/lib/contract';
@@ -123,6 +124,7 @@ function Recast({report, current, navigate}: PanelProps) {
                 ...current, direction: report.bestDirection, hour: report.bestHour,
             }, 'recast')}>取推荐方位与吉时</button>}
         </div>
+        {report.explanation && <HourTable report={report} direction={direction} hour={hour} onHour={setHour}/>}
         <p className="hint">点选其他场景直接换签。换选只影响契合与签文，日分和七十连保持不变。</p>
     </section>;
 }

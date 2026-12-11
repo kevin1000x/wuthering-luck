@@ -69,7 +69,7 @@ export default function Home({initialScene}: {initialScene: SceneId}) {
     function switchScene(next: SceneId) {
         // 只分享地点。使用 App Router 接管的原生 History API，保留输入和焦点，不增加后退步骤。
         // 若可选的云收藏登录回调仍待处理，避免覆盖其一次性参数。
-        const callback = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+        const callback = process.env.NEXT_PUBLIC_CLOUD_SYNC === 'true' &&
             (new URLSearchParams(location.search).has('code') || new URLSearchParams(location.hash.slice(1)).has('access_token'));
         if (!callback) window.history.replaceState(null, '', next === 'jinzhou' ? '/' : '/scene/' + next);
         setScene(next);

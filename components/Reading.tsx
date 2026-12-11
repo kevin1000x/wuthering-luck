@@ -53,7 +53,7 @@ function Explanation({ report }: { report: FortuneReport }) {
         </dl>
         <p>三项相加后四舍五入，分数限定在 0 到 100。同一 UID 当天的分数固定。</p>
         <h3>本次契合 · {signed(affinity)}</h3>
-        <p>{directions[direction]}属{d}，{hours[hour]}时属{h}，{scenes[scene].name}属{place}。以每行的后者为「我」，按相生相克计分。</p>
+        <p>{directions[direction]}属{d}，{hours[hour]}时属{h}，{scenes[scene].name}属{place}。每行以后者为「我」，生我 +2，同我 +1，我生 0，我克 −1，克我 −2。</p>
         <dl className="factors">
             {rows.map(([label, a, b], i) => <div key={label}>
                 <dt>{label}</dt><dd>{relationText(a, b, factors[i])}</dd><dd>{signed(factors[i])}</dd>

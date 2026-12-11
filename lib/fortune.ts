@@ -1,11 +1,10 @@
 import { SolarDay } from 'tyme4ts';
-import { directions, directionPhases, hours, hourPhases, sceneElements, REPORT_INDEX, WINDOW_DAYS, validFortuneDate, validIndex } from './contract';
+import { affinityLabels, affinityTable, phases, relation } from './affinity';
+import { directions, hours, sceneElements, REPORT_INDEX, WINDOW_DAYS, validFortuneDate, validIndex } from './contract';
 import type { DayScore, FortuneReport, FortuneRequest, Phase } from './contract';
 import { getDailyBase, hashToSeed, isValidUid } from './dailyLuck';
 import { verses } from './verses';
 
-// 以相生次序排列。
-const phases: Phase[] = ['木', '火', '土', '金', '水'];
 const seasonPhases: Phase[] = ['木', '火', '金', '水'];
 
 function parseDay(date: string): SolarDay {
@@ -21,12 +20,6 @@ export function isFortuneRequest(body: unknown): body is FortuneRequest {
     if (typeof scene !== 'string' || !Object.prototype.hasOwnProperty.call(sceneElements, scene)) return false;
     if (!validIndex(direction, directions.length) || !validIndex(hour, hours.length)) return false;
     return validFortuneDate(date);
-}
-
-/** 目标为「我」。来源相对目标沿相生环距离 0–4，依次为同、我生、我克、克我、生我。 */
-function relation(source: Phase, target: Phase) {
-    const distance = (phases.indexOf(source) - phases.indexOf(target) + 5) % 5;
-    return [1, 0, -1, -2, 2][distance];
 }
 
 function personalPhase(uid: string) {
@@ -74,34 +67,21 @@ function level(score: number) {
 }
 
 function draw(request: FortuneRequest, personal: Phase, stem: Phase) {
-    const scene = sceneElements[request.scene];
     const key = `v2:${request.uid}:${request.date}:${request.scene}`;
-    // 八方和十二时辰分别只算一次，推荐与当前签均取自相同的五项明细。
-    const byDirection = directionPhases.map(d => ({
-        person: relation(d, personal), scene: relation(d, scene),
-    }));
-    const byHour = hourPhases.map(h => ({
-        person: relation(h, personal), scene: relation(h, scene), stem: relation(h, stem),
-    }));
+    const pairs = affinityTable(personal, stem, request.scene);
 
     // 吉时与吉方取同一最优组合，平分时独立散列打破平局，不受手动换选影响。
-    const pairs = byDirection.flatMap((d, direction) => byHour.map((h, hour) => {
-        const factors: FortuneReport['explanation']['factors'] = [d.person, h.person, d.scene, h.scene, h.stem];
-        const affinity = factors.reduce((sum, value) => sum + value, 0);
-        return { direction, hour, factors, affinity };
-    }));
     const bestScore = Math.max(...pairs.map(pair => pair.affinity));
     const ties = pairs.filter(pair => pair.affinity === bestScore);
     const best = ties[hashToSeed(`${key}:best`) % ties.length];
     const automatic = pairs[hashToSeed(`${key}:auto`) % pairs.length];
     const direction = request.direction ?? automatic.direction;
     const hour = request.hour ?? automatic.hour;
-    const { affinity, factors } = pairs[direction * byHour.length + hour];
-    const tier = affinity >= 4 ? 0 : affinity >= 0 ? 1 : 2;
-    const labels = ['天时地利', '顺势而行', '静候潮生'] as const;
+    const { affinity, factors, affinityLabel } = pairs[direction * hours.length + hour];
+    const tier = affinityLabels.indexOf(affinityLabel);
     const index = tier * 8 + hashToSeed(`${key}:verse:${direction}:${hour}`) % 8;
     return {
-        direction, hour, affinity, affinityLabel: labels[tier],
+        direction, hour, affinity, affinityLabel,
         bestDirection: best.direction, bestHour: best.hour,
         factors, bestAffinity: bestScore,
         verse: verses[request.scene][index], verseNumber: index + 1,
