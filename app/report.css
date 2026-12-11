@@ -136,3 +136,6 @@
   .alignment b { gap: 3px; }
   .small-action { padding: 0 8px; }
 }
+@media (min-width: 540px) and (max-height: 560px) and (orientation: landscape) {
+  .sections button { flex-direction: row; gap: 6px; min-height: 44px; }
+}

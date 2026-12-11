@@ -257,3 +257,55 @@ html:has(dialog[open]) { overflow: hidden; }
 @keyframes align-star { from {transform: rotate(180deg);} }
 @keyframes unmask { from {transform: translateY(50%); opacity:.2;} }
 @keyframes gild { to { filter:drop-shadow(0 0 6px gold) brightness(1.5); } }
+
+/* 短横屏左右排布，让输入、定向和提交在同一屏内完成。 */
+@media (min-width: 540px) and (max-height: 560px) and (orientation: landscape) {
+  .home .topbar { width: 92%; min-height: 48px; }
+  .home .brand { font-size: 20px; gap: 7px; }
+  .home .brand svg { width: 34px; }
+  .home .topbar nav button { font-size: 13px; }
+  .home .scenic-bg::after { background: linear-gradient(90deg,#031322ac,#06172955 64%,transparent), linear-gradient(transparent 57%,#03121fe6); }
+  .hero {
+    display: grid; width: min(91%, 960px); grid-template-columns: 51% 49%; align-items: center;
+    padding: 4px 0 12px;
+  }
+  .intro { display: block; width: min(100%, 380px); justify-self: center; }
+  .intro .day-mark { font-size: 12px; height: 20px; gap: 7px; letter-spacing: .08em; }
+  .intro .day-mark b { display: block; width: 48px; }
+  .intro h1 { font-size: clamp(42px, min(13svh, 10vw), 66px); margin: 0 0 8px; }
+  .intro .tagline { display: none; }
+  .intro form { margin: 0; }
+  .intro fieldset { min-width: 0; }
+  .intro .uid-field, .intro .choices label { padding: 0 10px; gap: 7px; height: 44px; }
+  .intro .uid-field input::placeholder { font-size: 12px; }
+  .intro .choices { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 8px 0; gap: 8px; }
+  .intro .choices label { font-size: 13px; letter-spacing: .02em; }
+  .intro .invoke { min-height: 46px; font-size: 17px; }
+  .dial-wrap { order: 0; width: 100%; margin: 0; }
+  .luopan { width: min(92%, 350px, 100svh - 155px); min-width: 210px; }
+  .bearing { font-size: max(14px,4cqw); min-width: 38px; height: max(38px,11%); }
+  .compass-guide { font-size: 12px; letter-spacing: .05em; margin: 0; gap: 7px; }
+  .compass-guide::before, .compass-guide::after { width: 18px; }
+  .home .destinations { width: min(92%, 990px); }
+  .home .scenes { gap: 7px; }
+  .home .scene-tab { height: 60px; }
+  .home .scene-label { font-size: 15px; gap: 2px; letter-spacing: .02em; margin-top: 3px; }
+  .home .scene-label small { font-size: 11px; }
+}
+@media (min-width: 540px) and (max-width: 670px) and (max-height: 560px) and (orientation: landscape) {
+  .intro .uid-field button span { display: none; }
+  .intro .uid-field button { min-width: 36px; }
+  .intro .choices label { padding: 0 7px; gap: 4px; }
+}
+@media (max-width: 539px) and (max-height: 590px) {
+  .luopan { min-width: 218px; }
+  .intro .choices { margin-block: 8px; }
+}
+@media (max-height: 850px) {
+  .modal-sheet { padding-top: 0; }
+  .modal-heading {
+    position: sticky; top: 0; z-index: 1; padding-block: 8px; background: #0a1b2c;
+    border-bottom: 1px solid var(--border);
+  }
+  .wl-modal { scroll-padding-top: 64px; }
+}
