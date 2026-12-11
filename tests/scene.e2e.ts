@@ -24,6 +24,52 @@ test('旧地区链接冷开时直接加载七丘，旧对比链接保留所有�
     await page.locator('.home[data-scene="lahai"]').waitFor();
 });
 
+test('切换只替换地点路径，保留输入和焦点，刷新与报告后退都可复现', async t => {
+    const page = await start(t, 390);
+    await page.goto('/?scene=septimont&nickname=test&compare=123456');
+    await page.locator('.home[data-scene="septimont"] .scenic-loaded').waitFor();
+    const origin = new URL(page.url()).origin;
+    const uid = page.getByLabel('游戏 UID');
+    const direction = page.getByLabel('选择方位');
+    const hour = page.getByLabel('选择时辰');
+    await uid.fill('000123456');
+    await direction.selectOption('0');
+    await hour.selectOption('11');
+    const switchTo = async (scene: keyof typeof scenes) => {
+        const depth = await page.evaluate(() => history.length);
+        const button = page.getByRole('button', { name: new RegExp(scenes[scene].name) });
+        await button.press('Enter');
+        await page.locator(`.home[data-scene="${scene}"] .scenic-loaded`).waitFor();
+        assert.equal(page.url(), origin + (scene === 'jinzhou' ? '/' : '/scene/' + scene));
+        assert.equal(await button.evaluate(el => document.activeElement === el), true);
+        assert.equal(await page.evaluate(() => history.length), depth);
+    };
+    await switchTo('jinzhou');
+    await switchTo('xuanfang');
+    await switchTo('ragunna');
+    assert.equal(await uid.inputValue(), '000123456');
+    assert.equal(await direction.inputValue(), '0');
+    assert.equal(await hour.inputValue(), '11');
+
+    // 原始页面来自七丘，后退时以替换后的拉古那路径为准。
+    await page.getByRole('button', {name:'起盘求签'}).click();
+    await page.locator('.report[data-scene="ragunna"] .score-sun').waitFor();
+    await page.goBack();
+    await page.locator('.home[data-scene="ragunna"] .scenic-loaded').waitFor();
+    assert.equal(page.url(), origin + '/scene/ragunna');
+    await page.reload();
+    await page.locator('.home[data-scene="ragunna"] .scenic-loaded').waitFor();
+
+    // 从非默认静态页切回今州时，后退也不能错误地恢复原静态场景。
+    await switchTo('jinzhou');
+    await uid.fill('000123456');
+    await uid.press('Enter');
+    await page.locator('.report[data-scene="jinzhou"] .score-sun').waitFor();
+    await page.goBack();
+    await page.locator('.home[data-scene="jinzhou"] .scenic-loaded').waitFor();
+    assert.equal(page.url(), origin + '/');
+});
+
 for (const width of [390, 1440]) {
     test(`${width}px 五地切换只加载匹配的大图，求签沿用同一幅背景`, async t => {
         const page = await start(t, width);

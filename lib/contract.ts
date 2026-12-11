@@ -8,6 +8,19 @@ export type Phase = typeof sceneElements[SceneId];
 
 export const directions = ['正北', '东北', '正东', '东南', '正南', '西南', '正西', '西北'] as const;
 export const hours = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const;
+
+// 前端解析分享链接和 API 入口共用。按 UTC 回读，拒绝自动进位和夏令时偏移。
+export function validFortuneDate(value: unknown): value is string {
+    if (typeof value !== 'string' || !/^(?:19\d\d|20\d\d|2100)-\d\d-\d\d$/.test(value)) return false;
+    const stamp = Date.parse(value + 'T00:00:00Z');
+    return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === value;
+}
+
+export function validIndex(value: unknown, length: number) {
+    return value === undefined ||
+        (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < length);
+}
+
 // 与上方顺序对应，供契合计算和界面解签共用。
 export const directionPhases: readonly Phase[] = ['水', '土', '木', '木', '火', '土', '金', '金'];
 export const hourPhases: readonly Phase[] = ['水', '土', '木', '木', '土', '火', '火', '土', '金', '金', '土', '水'];

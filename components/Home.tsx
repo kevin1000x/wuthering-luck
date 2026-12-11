@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { CircleUserRound, Feather, SunMoon, X } from 'lucide-react';
 import Navbar, { Modal } from '@/components/Navbar';
 import Choices from '@/components/Choices';
@@ -9,7 +9,7 @@ import Compass from '@/components/Compass';
 import { Scenery, SceneTabs } from '@/components/Scenery';
 import { directions, directionPhases, hours, sceneElements, type SceneId } from '@/lib/contract';
 import { isValidUid, getLocalDateStr } from '@/lib/identity';
-import { currentHour, readNickname, scenes, setNickname } from '@/lib/scenes';
+import { currentHour, isScene, readNickname, scenes, setNickname } from '@/lib/scenes';
 import { reportUrl, saveRecentUid } from '@/lib/record';
 
 function DayMark() {
@@ -34,9 +34,19 @@ function DayMark() {
     return <div className="day-mark"><SunMoon size={18}/>{day || '鸣潮每日运势'}<b /></div>;
 }
 
+// 原生 replaceState 会保留原路由树。报告页后退时，地址可能已经不同于静态页的 initialScene。
+function sceneAtPath(pathname: string, initialScene: SceneId): SceneId {
+    const id = pathname.match(/^\/scene\/([^/]+)$/)?.[1];
+    if (isScene(id)) return id;
+    // 兼容服务端将 /?scene=… 改写到对应的静态场景页。
+    if (typeof window === 'undefined' || new URLSearchParams(window.location.search).has('scene')) return initialScene;
+    return 'jinzhou';
+}
+
 export default function Home({initialScene}: {initialScene: SceneId}) {
     const router = useRouter();
-    const [scene, setScene] = useState<SceneId>(initialScene);
+    const pathname = usePathname();
+    const [scene, setScene] = useState(() => sceneAtPath(pathname, initialScene));
     const [uid, setUid] = useState('');
     const [draft, setDraft] = useState<{ uid?: string; name: string }>();
     // 允许先起昵称再填 UID。已有 UID 的修改只作用于该玩家，空串表示主动清空。
@@ -54,6 +64,16 @@ export default function Home({initialScene}: {initialScene: SceneId}) {
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     useEffect(() => () => clearTimeout(timer.current), []);
+    useEffect(() => setScene(sceneAtPath(pathname, initialScene)), [pathname, initialScene]);
+
+    function switchScene(next: SceneId) {
+        // 只分享地点。使用 App Router 接管的原生 History API，保留输入和焦点，不增加后退步骤。
+        // 若可选的云收藏登录回调仍待处理，避免覆盖其一次性参数。
+        const callback = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
+            (new URLSearchParams(location.search).has('code') || new URLSearchParams(location.hash.slice(1)).has('access_token'));
+        if (!callback) window.history.replaceState(null, '', next === 'jinzhou' ? '/' : '/scene/' + next);
+        setScene(next);
+    }
 
     function cast(target: string, nickname?: string) {
         if (casting) return;
@@ -122,7 +142,7 @@ export default function Home({initialScene}: {initialScene: SceneId}) {
                 </div>
             </main>
             <div className="destinations">
-                <SceneTabs scene={scene} onChange={setScene} disabled={casting}/>
+                <SceneTabs scene={scene} onChange={switchScene} disabled={casting}/>
                 <footer>非官方同人作品 <i/> 仅供娱乐，运势不影响实际唤取概率</footer>
             </div>
             {editing && <Modal onClose={() => setEditing(false)} title="设置昵称">

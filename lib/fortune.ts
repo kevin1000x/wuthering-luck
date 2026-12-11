@@ -1,5 +1,5 @@
 import { SolarDay } from 'tyme4ts';
-import { directions, directionPhases, hours, hourPhases, sceneElements, REPORT_INDEX, WINDOW_DAYS } from './contract';
+import { directions, directionPhases, hours, hourPhases, sceneElements, REPORT_INDEX, WINDOW_DAYS, validFortuneDate, validIndex } from './contract';
 import type { DayScore, FortuneReport, FortuneRequest, Phase } from './contract';
 import { getDailyBase, hashToSeed, isValidUid } from './dailyLuck';
 import { verses } from './verses';
@@ -13,11 +13,6 @@ function parseDay(date: string): SolarDay {
     return SolarDay.fromYmd(year, month, day);
 }
 
-function validIndex(value: unknown, length: number) {
-    return value === undefined ||
-        (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < length);
-}
-
 export function isFortuneRequest(body: unknown): body is FortuneRequest {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
     const { uid, compare, date, scene, direction, hour, v } = body as Record<string, unknown>;
@@ -25,13 +20,7 @@ export function isFortuneRequest(body: unknown): body is FortuneRequest {
     if (compare !== undefined && (typeof compare !== 'string' || !isValidUid(compare))) return false;
     if (typeof scene !== 'string' || !Object.prototype.hasOwnProperty.call(sceneElements, scene)) return false;
     if (!validIndex(direction, directions.length) || !validIndex(hour, hours.length)) return false;
-    if (typeof date !== 'string' || !/^(?:19\d\d|20\d\d|2100)-\d\d-\d\d$/.test(date)) return false;
-    try {
-        parseDay(date); // 拒绝 2 月 30 日等不存在的公历日，禁止自动进位。
-        return true;
-    } catch {
-        return false;
-    }
+    return validFortuneDate(date);
 }
 
 /** 目标为「我」。来源相对目标沿相生环距离 0–4，依次为同、我生、我克、克我、生我。 */

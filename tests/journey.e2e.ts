@@ -62,7 +62,13 @@ test('五行解签与选择一致，闰日回看并返回运势历，再回到�
     assert.equal((await page.locator('.score-sun strong').textContent()) + '分', expectedScore);
     assert.equal(new URL(page.url()).searchParams.get('direction'), '3');
     await page.goBack();
-    await page.locator('#calendar:focus').waitFor();
+    const restored = page.locator('.month-heat button[aria-pressed=true]:focus');
+    await restored.waitFor();
+    assert.match(await restored.getAttribute('aria-label') ?? '', /2024-02-29/);
+    assert.ok(await restored.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.top >= document.querySelector('.sections')!.getBoundingClientRect().bottom && rect.bottom <= innerHeight;
+    }));
     assert.equal(new URL(page.url()).searchParams.get('date'), '2024-03-01');
     await click('回到今日');
     const today = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE').format(new Date()));

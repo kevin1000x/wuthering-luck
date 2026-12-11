@@ -67,3 +67,43 @@ test('窄屏拒绝剪贴板时选中可复制内容，签笺直接展开，系�
     await page.getByRole('button', { name: '系统分享' }).click();
     assert.equal(await page.evaluate(() => document.body.dataset.shared), JSON.stringify([['files'], 'image/png']));
 });
+
+test('窄屏导出横图请求失败时，等待并复用加载中的竖图', async t => {
+    const page = await start(t, 390);
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/scenes/xuanfang-mobile.webp', async route => {
+        await waiting;
+        await route.continue();
+    });
+    await page.goto(link, {waitUntil: 'domcontentloaded'});
+    const save = page.getByRole('button', { name: '保存签笺' });
+    await save.waitFor();
+    const scene = page.locator('.scenic-bg img');
+    assert.equal(await scene.evaluate((image: HTMLImageElement) => image.complete), false);
+
+    const requests: string[] = [];
+    page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (path === '/scenes/xuanfang.webp' || path === '/scenes/xuanfang-mobile.webp') requests.push(path);
+    });
+    await page.route('**/scenes/xuanfang.webp', route => route.abort('failed'));
+    const failed = page.waitForEvent('requestfailed', req => req.url().endsWith('/scenes/xuanfang.webp'));
+    await save.click();
+    await failed;
+    release();
+    const image = page.locator('.fortune-share-preview img');
+    await image.waitFor();
+    // 在图头与地名之间横向取样。缺图时只有垂直渐变，同一行像素颜色相同。
+    const colors = await image.evaluate(async (png: HTMLImageElement) => {
+        await png.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = 700;
+        canvas.height = 1;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(png, 130, 260, 700, 1, 0, 0, 700, 1);
+        return new Set(new Uint32Array(ctx.getImageData(0, 0, 700, 1).data.buffer)).size;
+    });
+    assert.ok(colors > 20, '签笺应包含场景细节');
+    assert.deepEqual(requests, ['/scenes/xuanfang.webp']);
+});

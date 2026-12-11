@@ -9,12 +9,16 @@ const weekdays = ['一', '二', '三', '四', '五', '六', '日'];
 
 interface Props {
     days: DayScore[];
+    selectedDate?: string;
     onRead: (date: string) => void;
 }
 
-export default function HistoryHeatmap({ days, onRead }: Props) {
+export default function HistoryHeatmap({ days, selectedDate, onRead }: Props) {
     const history = days.slice(0, HISTORY_DAYS);
-    const [selected, setSelected] = useState(REPORT_INDEX);
+    const [selected, setSelected] = useState(() => {
+        const index = history.findIndex(day => day.date === selectedDate);
+        return index < 0 ? REPORT_INDEX : index;
+    });
     const cells = useRef<(HTMLButtonElement | null)[]>([]);
     const current = history[selected];
     const average = Math.round(history.reduce((sum, day) => sum + day.score, 0) / history.length);
@@ -77,6 +81,7 @@ export default function HistoryHeatmap({ days, onRead }: Props) {
                     <strong className={scoreTone(current.score)}>{current.score} 分</strong>
                     {selected === REPORT_INDEX && <span>签日</span>}
                     {current.term && <span>{current.term}</span>}
+                    {current.date < '1900-01-01' && <span>1900 年以前仅显示日分</span>}
                 </div>
                 <button type="button" onClick={() => onRead(current.date)}
                     disabled={selected === REPORT_INDEX || current.date < '1900-01-01'}>

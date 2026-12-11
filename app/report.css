@@ -1,8 +1,22 @@
 .report { padding-bottom: 10px; }
 .report .scenic-bg { position: fixed; }
 .report .scenic-bg::after { background: linear-gradient(#03102080,#061421cc 85%); }
-.loading { display: flex; flex-direction: column; min-height: 65vh; justify-content: center; align-items: center; gap: 20px; text-align: center; }
-.loading a { color: var(--gold); }
+.report-pending { min-height: 100svh; padding-top: clamp(76px,10vh,110px); background: radial-gradient(ellipse at center,#112e44,transparent 70%); }
+.reading-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 72svh; padding: 22px 0; gap: 18px; text-align: center;
+}
+.compass-mark { color: var(--gold); width: 96px; margin: 0 auto; }
+.is-loading .compass-mark g { animation: seek-bearing 4s linear infinite; }
+@keyframes seek-bearing { to { transform: rotate(360deg); } }
+.is-loading p { letter-spacing: .16em; color: var(--gold); font-family: var(--serif); text-shadow: 0 1px 6px #041225; }
+.recovery-sheet { width: min(100%,480px); }
+.recovery-sheet .compass-mark { color: var(--accent); width: 68px; }
+.recovery-sheet h1 { font: 600 24px/1.5 var(--serif); letter-spacing: .1em; margin: 12px 0; color: var(--gold); }
+.recovery-sheet p { font-size: 15px; line-height: 1.8; color: #e3eaf1; text-wrap: pretty; }
+.recovery-actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; justify-content: center; }
+.return-scene { display: inline-flex; align-items: center; min-height: 46px; gap: 6px; font-size: 14px; color: var(--accent); }
+.return-scene:hover { text-decoration: underline; text-underline-offset: 5px; }
 .report-body { width: min(91%,1080px); margin: auto; display: flex; flex-direction: column; gap: 20px; }
 .report-heading { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #e3dfd5; }
 .report-heading a { display: flex; align-items: center; gap: 6px; padding: 10px 0; }

@@ -69,6 +69,51 @@ function CompareButton({ href }: { href: string }) {
 
 type Preview = { url: string; name: string; mobile: boolean; file?: File };
 
+const printScale = 2;
+
+async function decodeLandscape(card: HTMLElement, scene: FortuneReport['scene']) {
+    const visible = card.closest('.experience')?.querySelector<HTMLImageElement>('.scenic-bg img');
+    const wide = new URL(`/scenes/${scene}.webp`, window.location.href).href;
+    const image = visible?.currentSrc === wide && visible.naturalWidth ? visible : new Image();
+    if (image !== visible) image.src = wide;
+
+    let timer: number | undefined;
+    const timeout = new Promise<never>((_, reject) => { timer = window.setTimeout(reject, 5000); });
+    try {
+        await Promise.race([image.decode(), timeout]);
+        return image;
+    } catch {
+        // 竖屏弱网下复用页面已加载的同场景图片，不再发起备用请求。
+        if (image !== visible) image.removeAttribute('src');
+        if (!visible || image === visible) return;
+        // 横图提前失败时，竖图可能尚未解码。两张图共用同一时间上限。
+        if (!visible.complete) {
+            try { await Promise.race([visible.decode(), timeout]); } catch { return; }
+        }
+        if (!visible.naturalWidth) return;
+        return visible;
+    } finally {
+        window.clearTimeout(timer);
+    }
+}
+
+// html2canvas 会跳过请求失败的背景。直接传入已解码的像素，避免截图时再次联网取图。
+function drawLandscape(card: HTMLElement, image: HTMLImageElement) {
+    const frame = card.querySelector<HTMLElement>('.fortune-print-landscape')!;
+    const layer = card.ownerDocument.createElement('canvas');
+    layer.width = frame.clientWidth * printScale;
+    layer.height = frame.clientHeight * printScale;
+    layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    const ctx = layer.getContext('2d');
+    if (!ctx || !layer.width || !layer.height || !image.naturalWidth) throw new Error('无法绘制签笺背景');
+    // 保持原背景的 cover 裁剪和 50% 42% 取景，覆盖层与文字仍由原样式绘制。
+    const scale = Math.max(layer.width / image.naturalWidth, layer.height / image.naturalHeight);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    ctx.drawImage(image, (layer.width - width) / 2, (layer.height - height) * .42, width, height);
+    frame.prepend(layer);
+}
+
 function download({ url, name }: Preview) {
     const link = document.createElement('a');
     link.href = url;
@@ -132,17 +177,25 @@ function SharePanel({ report, nickname, results, href }: ShareProps & { href: st
         setSaving(true);
         setNotice('正在绘制签笺…');
         try {
-            const [{ default: html2canvas }] = await Promise.all([import('html2canvas'), document.fonts.ready]);
+            const [{ default: html2canvas }, landscape] = await Promise.all([
+                import('html2canvas'), decodeLandscape(source, report.scene), document.fonts.ready,
+            ]);
             if (!source.isConnected) return;
+            if (!landscape) {
+                setNotice('场景图加载失败，请检查网络后重试。');
+                return;
+            }
             const canvas = await html2canvas(source, {
-                scale: 2,
+                scale: printScale,
                 backgroundColor: '#0b191e',
                 logging: false,
                 imageTimeout: 5000,
+                ignoreElements: el => el.matches('.scenic-bg, .postcard, .score-sheet'),
                 // 移到克隆文档根部，消除窄屏裁剪、祖先的变换和入场动画。
                 onclone(doc, element) {
                     doc.body.appendChild(element);
                     element.style.display = 'block';
+                    drawLandscape(element, landscape);
                 },
             });
             const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -212,7 +265,7 @@ function SharePanel({ report, nickname, results, href }: ShareProps & { href: st
             )}
 
             <div aria-hidden="true" className="fortune-print" ref={card}>
-                <div className="fortune-print-landscape" style={{ backgroundImage: `url(/scenes/${report.scene}.webp)` }}>
+                <div className="fortune-print-landscape">
                     <div className="fortune-print-header">
                         <div className="fortune-print-sign">听潮<br/>问签</div>
                         <div>WutherLuck<br /><span>潮起有时，万象有声</span></div>
