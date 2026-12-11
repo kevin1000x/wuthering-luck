@@ -1,0 +1,181 @@
+.fortune-share {
+    min-width: 0;
+    color: var(--muted);
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+.fortune-share-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.fortune-share-buttons button {
+    display: inline-flex;
+    flex: 1 0 auto;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    gap: 7px;
+    padding: 0 7px;
+    color: #ebf3f4;
+    background: rgba(4, 18, 27, .45);
+    border: 1px solid rgba(221, 234, 238, .26);
+    border-radius: 5px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.fortune-share-buttons button:nth-child(2) {
+    color: var(--gold);
+    border-color: rgba(228, 194, 132, .56);
+}
+
+.fortune-share-buttons button:hover,
+.fortune-share-buttons button:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(3, 14, 22, .8);
+}
+
+.fortune-share-buttons button:disabled { opacity: .65; cursor: progress; }
+.fortune-share p { margin: 0; }
+.fortune-share [role="status"] { color: var(--accent); }
+.fortune-share textarea {
+    margin-top: 8px;
+    width: 100%;
+    padding: 8px;
+    font-size: 16px;
+    color: #edf4f6;
+    background: #0b191e;
+    border: 1px solid var(--accent);
+}
+
+.fortune-share-preview { margin-top: 6px; }
+.fortune-share-preview summary {
+    color: var(--gold);
+    cursor: pointer;
+    line-height: 44px;
+    font-size: 14px;
+}
+.fortune-share-preview img { margin: 0 auto; width: 100%; max-width: 420px; }
+
+@media (max-width: 480px) {
+    .fortune-share-buttons { gap: 5px; }
+    .fortune-share-buttons button { padding: 0 3px; gap: 4px; font-size: 13px; }
+}
+
+/* 固定纸张尺寸。避免依赖 html2canvas 不支持的混合模式、遮罩和滤镜。 */
+.fortune-print {
+    display: none;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 480px;
+    text-align: center;
+    font: 16px/1.5 var(--serif, "Songti SC", serif);
+    color: #fff8e9;
+    background: #0b191e;
+    pointer-events: none;
+}
+
+.fortune-print-frame {
+    position: absolute;
+    inset: 12px;
+    border: 1px solid rgba(230, 202, 149, .58);
+}
+
+.fortune-print-landscape {
+    position: relative;
+    height: 278px;
+    background-color: #15373d;
+    background-position: 50% 42%;
+    background-size: cover;
+    text-align: left;
+}
+
+.fortune-print-landscape::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #071620 0%, rgba(7, 22, 32, .72) 25%, rgba(7, 22, 32, .03) 44%, rgba(11, 25, 30, .83) 72%, #0b191e 100%);
+}
+
+.fortune-print-header,
+.fortune-print-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.fortune-print-header {
+    position: relative;
+    padding: 30px 32px;
+    font-size: 18px;
+    letter-spacing: 1px;
+}
+
+.fortune-print-sign {
+    margin-right: 12px;
+    color: #fff0d5;
+    background: #983d2d;
+    padding: 0 6px 12px;
+    border: 1px solid #e9b895;
+    border-radius: 4px;
+    font-size: 17px;
+    line-height: 19px;
+}
+
+.fortune-print-header > div:last-child { margin-left: auto; text-align: right; }
+.fortune-print-header span { font-size: 14px; color: #ebdfc6; }
+.fortune-print-location { position: absolute; left: 40px; bottom: 2px; letter-spacing: 4px; }
+.fortune-print-location > div:last-child { font-size: 42px; }
+
+.fortune-print-ring {
+    position: absolute;
+    bottom: 0;
+    right: 40px;
+    width: 108px;
+    height: 108px;
+    padding-top: 11px;
+    border-radius: 50%;
+    border: 1px solid #d6bb83;
+    text-align: center;
+    background-color: rgba(9, 26, 32, .85);
+}
+
+.fortune-print-ring::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    border: 1px solid rgba(214, 187, 131, .5);
+}
+
+.fortune-print-ring > div { font-size: 46px; line-height: 52px; }
+.fortune-print-ring span { letter-spacing: 3px; }
+.fortune-print-body { padding: 22px 36px 30px; }
+.fortune-print-title { color: #e7c790; font-size: 14px; letter-spacing: 3px; }
+.fortune-print-name { margin: 6px 0; font-size: 34px; letter-spacing: 7px; }
+.fortune-print-poem { font-size: 20px; letter-spacing: 1px; }
+.fortune-print-gloss { margin-top: 7px; font-size: 15px; color: #c7d4d3; }
+
+.fortune-print-facts {
+    display: flex;
+    padding: 16px 0;
+    margin: 24px 0 16px;
+    border-top: 1px solid rgba(226, 196, 146, .36);
+    border-bottom: 1px solid rgba(226, 196, 146, .36);
+    color: #cfba94;
+    font-size: 14px;
+}
+
+.fortune-print-facts > div { flex: 1; }
+.fortune-print-facts > div + div { border-left: 1px solid rgba(226, 196, 146, .28); }
+.fortune-print-facts span { display: block; margin-top: 5px; font-size: 20px; color: #fff8e9; }
+.fortune-print-results { letter-spacing: 2px; }
+.fortune-print-footer { margin-top: 14px; font-size: 14px; color: #b4c5c6; }
+.fortune-print-footer span { max-width: 255px; overflow-wrap: anywhere; text-align: left; }

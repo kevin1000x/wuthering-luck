@@ -1,215 +1,135 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, Play, Scan } from 'lucide-react';
-import { isValidUid } from '@/lib/dailyLuck';
-import Navbar from '@/components/Navbar';
-import WaveDecoration from '@/components/WaveDecoration';
-import CloudSync from '@/components/CloudSync';
-import { loadRecentUids, saveRecentUid, relativeDayLabel, RecentUid } from '@/lib/record';
+import { CircleUserRound, Feather, SunMoon, X } from 'lucide-react';
+import Navbar, { Modal } from '@/components/Navbar';
+import Choices from '@/components/Choices';
+import Compass from '@/components/Compass';
+import { Scenery, SceneTabs } from '@/components/Scenery';
+import { hours, type SceneId } from '@/lib/contract';
+import { isValidUid, getLocalDateStr } from '@/lib/dailyLuck';
+import { currentHour, isScene, readNickname, scenes, setNickname } from '@/lib/scenes';
+import { reportUrl, saveRecentUid } from '@/lib/record';
+
+function DayMark() {
+    const [day, setDay] = useState('');
+    useEffect(() => {
+        const update = () => {
+            const now = new Date();
+            const lunar = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+                month: 'long', day: 'numeric',
+            }).formatToParts(now);
+            const month = lunar.find(part => part.type === 'month')?.value;
+            const n = Number(lunar.find(part => part.type === 'day')?.value);
+            const digit = '十一二三四五六七八九'[n % 10];
+            const date = n <= 10 ? '初' + digit : n === 20 ? '二十' : n === 30 ? '三十' : (n < 20 ? '十' : '廿') + digit;
+            const prefix = month && n ? month + date : getLocalDateStr(now);
+            setDay(prefix + '  ·  ' + hours[currentHour(now)] + '时');
+        };
+        update();
+        const timer = setInterval(update, 30000);
+        return () => clearInterval(timer);
+    }, []);
+    return <div className="day-mark"><SunMoon size={18}/>{day || '鸣潮每日运势'}<b /></div>;
+}
 
 export default function Home() {
     const router = useRouter();
+    const [scene, setScene] = useState<SceneId>('jinzhou');
     const [uid, setUid] = useState('');
-    const [nickname, setNickname] = useState('');
-    const [uidError, setUidError] = useState('');
-    const [isAnimating, setIsAnimating] = useState(false);
-    const [recentUids, setRecentUids] = useState<RecentUid[]>([]);
+    const [name, setName] = useState('');
+    const [editing, setEditing] = useState(false);
+    const [error, setError] = useState('');
+    const [direction, setDirection] = useState<number>();
+    const [hour, setHour] = useState<number>();
+    const [casting, setCasting] = useState(false);
+    const uidInput = useRef<HTMLInputElement>(null);
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-    // 初始化：恢复最近查询；旧版分享链接 /?uid= 兼容跳转到结果页
     useEffect(() => {
-        setRecentUids(loadRecentUids());
-
         const params = new URLSearchParams(window.location.search);
-        const urlUid = params.get('uid') ?? '';
-        const urlCompare = params.get('compare');
-        if (isValidUid(urlUid)) {
-            const target = new URLSearchParams({ uid: urlUid });
-            if (urlCompare) target.set('compare', urlCompare);
-            router.replace(`/report?${target.toString()}`);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        const selected = params.get('scene');
+        if (isScene(selected)) setScene(selected);
+        if (params.has('uid')) router.replace('/report?' + params.toString());
+        return () => clearTimeout(timer.current);
+    }, [router]);
 
-    const handleUidChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-        if (value === '' || /^\d+$/.test(value)) {
-            setUid(value);
-            if (value && !isValidUid(value)) {
-                setUidError('UID必须是6-12位数字');
-            } else {
-                setUidError('');
-            }
-        }
-    };
-
-    const handleDetect = () => {
-        const target = uid.trim();
-        if (!target) {
-            setUidError('请输入UID');
-            return;
-        }
+    function cast(target: string, nickname: string) {
+        if (casting) return;
         if (!isValidUid(target)) {
-            setUidError('UID格式错误，必须是6-12位数字');
+            setError('请输入 6–12 位数字 UID');
+            uidInput.current?.focus();
             return;
         }
+        setError('');
+        setUid(target);
+        setCasting(true);
+        saveRecentUid(target);
+        setNickname(target, nickname.trim());
+        const url = reportUrl({ v: 2, scene, uid: target, date: getLocalDateStr(), direction, hour });
+        timer.current = setTimeout(() => {
+            router.push(url);
+            setCasting(false);
+        }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 820);
+    }
 
-        setUidError('');
-        setIsAnimating(true);
-        // 命运扫描仪式：扫描线扫过检测台后跳转结果页
-        setTimeout(() => {
-            setRecentUids(saveRecentUid(target));
-            setIsAnimating(false);
-            router.push(`/report?uid=${target}`);
-        }, 600);
-    };
-
-    const handleKeyPress = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            handleDetect();
-        }
-    };
-
-    const canSubmit = uid.trim().length >= 6 && !uidError && !isAnimating;
+    function editNickname(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        setName(String(new FormData(e.currentTarget).get('nickname') || '').trim());
+        setEditing(false);
+    }
 
     return (
-        <main className="min-h-screen relative overflow-hidden">
-            <Navbar />
-
-            {/* 背景波形装饰 */}
-            <WaveDecoration />
-
-            <div className="relative z-10 max-w-6xl mx-auto px-4 pt-24 pb-12">
-                {/* Header */}
-                <header className="text-center mb-10 md:mb-14 animate-fade-in-up">
-                    {/* 顶部装饰线 */}
-                    <div className="divider-gold w-32 mx-auto mb-6" />
-
-                    <h1 className="text-4xl md:text-6xl font-bold mb-4 font-display tracking-wider [text-wrap:balance]">
-                        <span className="gold-title">鸣潮</span>
-                        <span className="text-white/90">运势检测器</span>
-                    </h1>
-                    <p className="text-white/40 text-lg font-display tracking-widest uppercase">
-                        Wuthering Waves Fortune Detector
-                    </p>
-
-                    {/* 波形分隔线 */}
-                    <div className="wave-line h-8 mt-5" />
-                </header>
-
-                {/* ID 输入区域 —— 命运检测台 */}
-                <section className="max-w-lg mx-auto mb-12 md:mb-14 animate-fade-in-up" style={{ animationDelay: '0.15s' }}>
-                    <div className="hud-panel corner-brackets relative overflow-hidden p-6 md:p-8">
-                        {/* 命运扫描线：点击检测后一次性扫过 */}
-                        {isAnimating && <div className="scanline" />}
-                        {/* UID 输入 */}
-                        <div className="mb-6">
-                            <label className="block text-white/50 mb-3 text-sm uppercase tracking-[0.2em] font-display">
-                                <Scan className="w-4 h-4 inline-block mr-2 opacity-60" />
-                                共鸣者 UID <span className="text-red-400">*</span>
-                            </label>
-                            <input
-                                type="text"
-                                value={uid}
-                                onChange={handleUidChange}
-                                onKeyDown={handleKeyPress}
-                                inputMode="numeric"
-                                autoComplete="off"
-                                placeholder="输入你的游戏UID，如 106971359…"
-                                maxLength={12}
-                                className={`tech-input w-full px-5 py-4 rounded-sm text-white text-lg ${uidError ? 'border-red-500/50 focus:border-red-500' : ''
-                                    }`}
-                            />
-                            {uidError && (
-                                <p className="text-red-400 text-sm mt-2 font-display">
-                                    ⚠️ {uidError}
-                                </p>
-                            )}
-                            <p className="text-white/30 text-xs mt-2">
-                                UID为6-12位数字，可在游戏内个人资料查看
-                            </p>
-                        </div>
-
-                        {/* 昵称输入 */}
-                        <div className="mb-6">
-                            <label className="block text-white/50 mb-3 text-sm uppercase tracking-[0.2em] font-display">
-                                昵称 <span className="text-white/30">(可选)</span>
-                            </label>
-                            <input
-                                type="text"
-                                value={nickname}
-                                onChange={(e) => setNickname(e.target.value)}
-                                onKeyDown={handleKeyPress}
-                                autoComplete="off"
-                                placeholder="输入你的游戏昵称…"
-                                maxLength={20}
-                                className="tech-input w-full px-5 py-4 rounded-sm text-white text-lg"
-                            />
-                            <p className="text-white/30 text-xs mt-2">
-                                昵称仅用于显示，不影响运势计算
-                            </p>
-                        </div>
-
-                        {/* 提交按钮 */}
-                        <button
-                            onClick={() => handleDetect()}
-                            disabled={!canSubmit}
-                            className="tech-button w-full px-8 py-4 rounded-sm text-ww-gold font-semibold font-display
-                                     disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-2
-                                     text-base tracking-wide"
-                        >
-                            {isAnimating ? (
-                                <Sparkles className="w-5 h-5 animate-spin" />
-                            ) : (
-                                <Play className="w-5 h-5" />
-                            )}
-                            开始监测
-                        </button>
-                    </div>
-
-                    {/* 最近查询（本地保存，点击直接复查） */}
-                    {recentUids.length > 0 && !isAnimating && (
-                        <div className="mt-4 flex flex-wrap items-center gap-2 justify-center">
-                            <span className="text-white/30 text-xs font-display tracking-widest">最近查询</span>
-                            {recentUids.map((r) => (
-                                <button
-                                    key={r.uid}
-                                    onClick={() => {
-                                        setUid(r.uid);
-                                        handleDetect();
-                                    }}
-                                    className="px-3 py-1 rounded-sm text-xs font-display bg-white/5 border border-white/10
-                                             text-white/50 hover:text-ww-gold hover:border-ww-gold/40 transition-colors"
-                                >
-                                    {r.uid}
-                                    <span className="ml-1.5 opacity-60">{relativeDayLabel(r.ts)}</span>
+        <Scenery scene={scene}>
+            <Navbar scene={scene} onRecent={id => cast(id, readNickname(id))}/>
+            <main className="hero">
+                <div className="intro">
+                    <DayMark />
+                    <h1>听潮问签<span className="seal">鸣潮</span></h1>
+                    <p className="tagline">潮起有时，万象有声。</p>
+                    <form onSubmit={e => { e.preventDefault(); cast(uid.trim(), name); }}>
+                        <fieldset disabled={casting}>
+                            <div className={`uid-field ${error ? 'invalid' : ''}`}>
+                                <CircleUserRound size={20}/>
+                                <input ref={uidInput} aria-label="游戏 UID" value={uid} aria-invalid={!!error}
+                                    inputMode="numeric" maxLength={12} autoComplete="off" placeholder="输入鸣潮 UID（6–12 位数字）"
+                                    onChange={e => { setUid(e.target.value); setError(''); }} />
+                                <button type="button" aria-label="设置昵称" onClick={() => setEditing(true)}>
+                                    <Feather size={16}/><span>{name || '昵称'}</span>
                                 </button>
-                            ))}
-                        </div>
-                    )}
-                </section>
-
-                {/* 云端同步（配置 Supabase 后显示，未配置自动隐藏） */}
-                <CloudSync />
-
-                {/* 特性速览 */}
-                <section className="max-w-3xl mx-auto text-center animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
-                    <div className="divider-gold w-24 mx-auto mb-8" />
-                    <div className="grid sm:grid-cols-3 gap-6 text-left">
-                        {[
-                            { title: '确定性运势', desc: '同 UID 同一天结果始终一致，纯本地计算不上传任何数据' },
-                            { title: '模拟七十连', desc: '进入软保底区间，大概率出金，命中结果带角色立绘' },
-                            { title: '好友对比', desc: '分享链接即可比欧，输入对方 UID 一秒见分晓' },
-                        ].map((f) => (
-                            <div key={f.title} className="panel rounded-md p-5">
-                                <p className="text-ww-gold font-display font-semibold tracking-wide mb-2">{f.title}</p>
-                                <p className="text-white/45 text-sm leading-relaxed">{f.desc}</p>
                             </div>
-                        ))}
-                    </div>
-                </section>
+                            {error && <p role="alert" className="input-error">{error}</p>}
+                            <Choices direction={direction} hour={hour} onDirection={setDirection} onHour={setHour}/>
+                            <button className="invoke" type="submit">
+                                <span aria-hidden="true"/>{casting ? scenes[scene].action : (direction == null && hour == null ? '一键摇签' : '起盘求签')}<span aria-hidden="true"/>
+                            </button>
+                        </fieldset>
+                    </form>
+                </div>
+                <div className="dial-wrap">
+                    <Compass scene={scene} value={direction} onSelect={setDirection}
+                        onActivate={() => cast(uid.trim(), name)} spinning={casting}/>
+                </div>
+            </main>
+            <div className="destinations">
+                <SceneTabs scene={scene} onChange={setScene} disabled={casting}/>
+                <footer>非官方同人作品 <i/> 仅供娱乐，运势不影响实际唤取概率</footer>
             </div>
-        </main>
+            {editing && <Modal onClose={() => setEditing(false)} title="设置昵称">
+                <form className="nick-form" onSubmit={editNickname}>
+                    <p className="hint">选填，显示在报告与分享签笺上，不影响运势。</p>
+                    <label className="uid-field">
+                        <input name="nickname" aria-label="昵称" defaultValue={name} placeholder="你的昵称" maxLength={20} autoComplete="off"/>
+                        <button type="button" aria-label="清空昵称" onClick={e => {
+                            const input = e.currentTarget.form?.elements.namedItem('nickname') as HTMLInputElement;
+                            input.value = '';
+                            input.focus();
+                        }}><X size={16}/></button>
+                    </label>
+                    <button type="submit" className="invoke">确定</button>
+                </form>
+            </Modal>}
+        </Scenery>
     );
 }

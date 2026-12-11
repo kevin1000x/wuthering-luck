@@ -1,282 +1,215 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Camera, Download, Copy, Scan } from 'lucide-react';
-import { getDailyFortune, generateTrendData, isValidUid } from '@/lib/dailyLuck';
-import ScoreDisplay from '@/components/ScoreDisplay';
-import TrendChart from '@/components/TrendChart';
-import PullResults from '@/components/PullResults';
-import ROIAnalysis from '@/components/ROIAnalysis';
-import ShareCard from '@/components/ShareCard';
-import CompareCard from '@/components/CompareCard';
-import HistoryHeatmap from '@/components/HistoryHeatmap';
-import WaveDecoration from '@/components/WaveDecoration';
-import Navbar from '@/components/Navbar';
-import { elementIcons, ELEMENT_ECHO_SETS } from '@/components/elementVisuals';
-import { buildRecordText, buildCompareLink } from '@/lib/record';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Compass, MapPin, Clock3, RefreshCw, Users } from 'lucide-react';
+import Navbar from './Navbar';
+import { SceneTabs, Scenery } from './Scenery';
+import ShareActions from './ShareCard';
+import PullResults from './PullResults';
+import HistoryHeatmap from './HistoryHeatmap';
+import TrendChart from './TrendChart';
+import Choices from './Choices';
+import { getDailyPulls, getLocalDateStr, isValidUid } from '@/lib/dailyLuck';
+import { directions, sceneElements, type FortuneReport, type FortuneRequest } from '@/lib/contract';
+import { hourText, isScene, readNickname, scenes } from '@/lib/scenes';
+import { reportUrl, saveRecentUid } from '@/lib/record';
 
-/**
- * /report 结果页视图。
- * UID 与对比对象全部来自 URL 参数（可分享、可回退），
- * 数据由确定性算法同步计算，无需加载状态。
- */
-export default function ReportView() {
-    const searchParams = useSearchParams();
-    const uid = searchParams.get('uid') ?? '';
-    const compareUid = searchParams.get('compare') ?? '';
+function parseLink(params: URLSearchParams): FortuneRequest | null {
+    const uid = params.get('uid') ?? '';
+    const compare = params.get('compare') || undefined;
+    const scene = params.get('scene') ?? 'jinzhou';
+    const date = params.get('date') ?? getLocalDateStr();
+    if (!isValidUid(uid) || (compare && !isValidUid(compare)) || !isScene(scene)
+        || (params.get('v') ?? '2') !== '2') return null;
+    const numeric = (key: string) => {
+        const value = params.get(key);
+        return value === null ? undefined : /^\d+$/.test(value) ? Number(value) : NaN;
+    };
+    return { uid, compare, date, scene, v: 2, direction: numeric('direction'), hour: numeric('hour') };
+}
 
-    const uidValid = isValidUid(uid);
-    const compareValid = isValidUid(compareUid);
+type ReportState =
+    | { status: 'loading' | 'error' | 'invalid' }
+    | { status: 'ready'; report: FortuneReport };
 
-    const fortune = useMemo(
-        () => (uidValid ? getDailyFortune(uid) : null),
-        [uid, uidValid]
-    );
-    const trendData = useMemo(
-        () => (uidValid ? generateTrendData(uid) : []),
-        [uid, uidValid]
-    );
-    const compareData = useMemo(
-        () => (compareValid ? getDailyFortune(compareUid) : null),
-        [compareUid, compareValid]
-    );
-
-    const [copied, setCopied] = useState<'record' | 'link' | null>(null);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const shareCardRef = useRef<HTMLDivElement>(null);
-
-    const pullStats = useMemo(() => {
-        if (!fortune) return { star5: 0, star4: 0, star3: 0 };
-        const results = fortune.simulatedPull.results;
-        return {
-            star5: results.filter(r => r.rarity === 5).length,
-            star4: results.filter(r => r.rarity === 4).length,
-            star3: results.filter(r => r.rarity === 3).length,
+function useReading(query: string) {
+    const [state, setState] = useState<ReportState>({status: 'loading'});
+    const [attempt, retry] = useState(0);
+    useEffect(() => {
+        const params = new URLSearchParams(query);
+        const input = parseLink(params);
+        if (!input) {
+            setState({status: 'invalid'});
+            return;
+        }
+        const controller = new AbortController();
+        let active = true;
+        const timeout = setTimeout(() => controller.abort(), 12000);
+        setState({status: 'loading'});
+        async function load() {
+            try {
+                const res = await fetch('/api/fortune', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(input), signal: controller.signal, cache: 'no-store',
+                });
+                if (!res.ok) {
+                    if (active) setState({status: res.status === 400 ? 'invalid' : 'error'});
+                    return;
+                }
+                const report: FortuneReport = await res.json();
+                if (active) setState({status: 'ready', report});
+            } catch {
+                if (active) setState({status: 'error'});
+            } finally {
+                clearTimeout(timeout);
+            }
+        }
+        void load();
+        // 旧链接按访问当天更新。分享链接的日期锁定，不会随系统时间移动。
+        const checkDate = () => {
+            if (input.date !== getLocalDateStr()) retry(n => n + 1);
         };
-    }, [fortune]);
+        const interval = params.has('date') ? undefined : setInterval(checkDate, 30000);
+        return () => {
+            active = false;
+            controller.abort();
+            clearTimeout(timeout);
+            clearInterval(interval);
+        };
+    }, [query, attempt]);
+    return {state, retry: () => retry(n => n + 1)};
+}
 
-    const handleCopyRecord = async () => {
-        if (!fortune) return;
-        try {
-            await navigator.clipboard.writeText(buildRecordText(fortune, window.location.origin));
-            setCopied('record');
-            setTimeout(() => setCopied(null), 2000);
-        } catch {
-            setCopied(null);
-        }
-    };
+function Sheet({report, navigate}: {report: FortuneReport; navigate: (input: FortuneRequest) => void}) {
+    const {uid, scene, date, verse, score, comparison} = report;
+    const nickname = readNickname(uid);
+    const [direction, setDirection] = useState<number | undefined>(report.direction);
+    const [hour, setHour] = useState<number | undefined>(report.hour);
+    const [friend, setFriend] = useState(comparison?.uid ?? '');
+    const [error, setError] = useState('');
+    const current: FortuneRequest = {uid, scene, date, v: 2, direction: report.direction, hour: report.hour, compare: comparison?.uid};
+    const pulls = getDailyPulls(uid, date);
+    const color = score >= 75 ? 'text-ww-gold' : score >= 50 ? 'text-ww-mint' : score >= 25 ? 'text-ww-amber' : 'text-ww-danger';
+    const area = scenes[scene];
+    const best = report.direction === report.bestDirection && report.hour === report.bestHour;
 
-    const handleCopyCompareLink = async () => {
-        if (!fortune) return;
-        try {
-            const link = buildCompareLink(fortune.userId, compareData?.userId ?? null, window.location.origin);
-            await navigator.clipboard.writeText(link);
-            setCopied('link');
-            setTimeout(() => setCopied(null), 2000);
-        } catch {
-            setCopied(null);
-        }
-    };
-
-    const handleGenerateCard = async () => {
-        if (!shareCardRef.current || !fortune) return;
-
-        setIsGenerating(true);
-        try {
-            // html2canvas 体积较大，按需加载以减小首屏包体
-            const { default: html2canvas } = await import('html2canvas');
-            shareCardRef.current.style.position = 'fixed';
-            shareCardRef.current.style.left = '0';
-            shareCardRef.current.style.top = '0';
-            shareCardRef.current.style.zIndex = '-1';
-
-            const canvas = await html2canvas(shareCardRef.current, {
-                backgroundColor: null,
-                scale: 2,
-                useCORS: true,
-                logging: false,
-            });
-
-            shareCardRef.current.style.position = 'absolute';
-            shareCardRef.current.style.left = '-9999px';
-            shareCardRef.current.style.top = '-9999px';
-            shareCardRef.current.style.zIndex = 'auto';
-
-            const link = document.createElement('a');
-            const date = fortune.date;
-            link.download = `Wuthering_Luck_${date}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-        } catch (error) {
-            console.error('生成分享卡片失败:', error);
-            alert('生成失败，请重试');
-        } finally {
-            setIsGenerating(false);
-        }
-    };
-
-    // 链接无效：给出去路而不是死页
-    if (!fortune) {
-        return (
-            <main className="min-h-screen relative overflow-hidden">
-                <Navbar />
-                <WaveDecoration />
-                <div className="relative z-10 max-w-6xl mx-auto px-4 pt-44 pb-12 text-center">
-                    <Scan className="w-14 h-14 mx-auto mb-6 text-white/30" />
-                    <p className="text-white/50 font-display tracking-wider mb-2">链接无效或缺少 UID</p>
-                    <p className="text-white/30 text-sm font-display mb-8">
-                        正确的分享链接形如 /report?uid=你的UID
-                    </p>
-                    <Link
-                        href="/"
-                        className="tech-button inline-flex items-center px-6 py-3 rounded-sm text-ww-gold font-display"
-                    >
-                        返回首页重新检测
-                    </Link>
+    return <>
+        <div className="report-heading">
+            <Link href={`/?scene=${scene}`}><ArrowLeft size={17}/> 重新问签</Link>
+            <span>{date}　{report.ganzhi}日 · {report.term}</span>
+        </div>
+        <article className="reading">
+            <section className="score-sheet">
+                <span className="player">{nickname || '漂泊者'} · UID {uid}</span>
+                <div className={`score-sun ${color}`}>
+                    <strong aria-label={`每日运势 ${score} 分`}>{score}</strong>
+                    <span>{report.level}</span>
                 </div>
-            </main>
-        );
-    }
-
-    return (
-        <main className="min-h-screen relative overflow-hidden">
-            <Navbar />
-            <WaveDecoration />
-
-            {/* 隐藏的分享卡片 */}
-            <ShareCard
-                ref={shareCardRef}
-                fortune={fortune}
-                pullStats={pullStats}
-            />
-
-            <div className="relative z-10 max-w-6xl mx-auto px-4 pt-24 pb-12">
-                {/* 返回条 */}
-                <div className="flex justify-end mb-6">
-                    <Link
-                        href="/"
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-sm text-sm font-display
-                                 text-white/50 hover:text-ww-gold transition-colors
-                                 bg-white/5 border border-white/10 hover:border-ww-gold/40"
-                    >
-                        ← 返回重新检测
-                    </Link>
+                <p>本命五行 <b>{report.phase}</b> <i/> 幸运属性 <b>{report.luckyElement}</b></p>
+                <p>模拟七十连 <b>{pulls.totalFiveStars} 金 · {pulls.totalFourStars} 紫</b></p>
+            </section>
+            <section className="verse-sheet">
+                <div className="verse-id">{area.region} · {area.name}　/　第 {report.verseNumber} 签</div>
+                <h1>{verse.title}<span title={`契合值 ${report.affinity}`}>{report.affinityLabel}</span></h1>
+                <p className="poem">{verse.poem}</p>
+                <p className="meaning">{verse.meaning}</p>
+                <div className="ritual">
+                    <div><MapPin size={17}/>{verse.place} · {area.action}</div>
+                    <p>{verse.ritual}</p>
                 </div>
+                <div className="optimal"><strong>宜</strong><Compass size={16}/>{directions[report.bestDirection]}<Clock3 size={16}/>{hourText(report.bestHour)}</div>
+                <ShareActions report={report} nickname={nickname} results={pulls.results}/>
+            </section>
+        </article>
 
-                <div className="space-y-12">
-                    {/* 01 检测结果 */}
-                    <ScoreDisplay
-                        score={fortune.luckScore}
-                        level={fortune.luckLevel}
-                        luckyElement={fortune.luckyElement}
-                        elementIcon={elementIcons[fortune.luckyElement]}
-                        echoSets={ELEMENT_ECHO_SETS[fortune.luckyElement]}
-                        recommendation={fortune.recommendation}
-                        action={
-                            <div className="shrink-0 self-center flex items-center gap-2">
-                                <button
-                                    onClick={handleCopyRecord}
-                                    className="flex items-center gap-1.5 px-4 py-2 rounded-sm
-                                             bg-white/5 border border-white/10 hover:border-ww-gold/40
-                                             text-white/60 hover:text-ww-gold transition-colors
-                                             font-display text-sm"
-                                >
-                                    <Copy className="w-4 h-4" />
-                                    {copied === 'record' ? '已复制' : '复制战绩'}
-                                </button>
-                                <button
-                                    onClick={handleGenerateCard}
-                                    disabled={isGenerating}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-sm
-                                             bg-white/5 border border-white/10 hover:border-ww-gold/40
-                                             text-white/60 hover:text-ww-gold transition-colors
-                                             disabled:opacity-50 disabled:cursor-not-allowed
-                                             font-display text-sm"
-                                >
-                                    {isGenerating ? (
-                                        <>
-                                            <Download className="w-4 h-4 animate-bounce" />
-                                            生成中…
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Camera className="w-4 h-4" />
-                                            生成运势卡
-                                        </>
-                                    )}
-                                </button>
-                            </div>
-                        }
-                    />
-
-                    {/* 好友对比（?compare= 分享链接触发） */}
-                    {compareData && (
-                        <div className="reveal-in">
-                            <CompareCard
-                                mine={fortune}
-                                theirs={compareData}
-                                copied={copied === 'link'}
-                                onCopyLink={handleCopyCompareLink}
-                            />
-                        </div>
-                    )}
-
-                    {/* 02 命运模拟 */}
-                    <div className="reveal-in">
-                        <div className="section-head mb-4">
-                            <span className="index">02</span>
-                            <h3 className="text-lg md:text-xl font-bold text-white font-display tracking-wide whitespace-nowrap">命运模拟七十连</h3>
-                            <span className="text-xs text-white/35 font-display tracking-[0.25em] uppercase hidden sm:inline">Gacha Simulation</span>
-                            <span className="text-white/35 text-xs hidden lg:inline">进入软保底区间，大概率出金</span>
-                            <span className="rule" />
-                        </div>
-                        <PullResults results={fortune.simulatedPull.results} />
-                    </div>
-
-                    {/* 03 运势趋势 */}
-                    <div className="reveal-in">
-                        <div className="section-head mb-4">
-                            <span className="index">03</span>
-                            <h3 className="text-lg md:text-xl font-bold text-white font-display tracking-wide whitespace-nowrap">运势趋势预测</h3>
-                            <span className="text-xs text-white/35 font-display tracking-[0.25em] uppercase">Trend</span>
-                            <span className="rule" />
-                        </div>
-                        <div className="hud-panel p-6 md:p-8">
-                            <TrendChart data={trendData} />
-                        </div>
-                    </div>
-
-                    {/* 04 投资策略 */}
-                    <div className="reveal-in">
-                        <div className="section-head mb-4">
-                            <span className="index">04</span>
-                            <h3 className="text-lg md:text-xl font-bold text-white font-display tracking-wide whitespace-nowrap">投资策略分析</h3>
-                            <span className="text-xs text-white/35 font-display tracking-[0.25em] uppercase">Strategy</span>
-                            <span className="rule" />
-                        </div>
-                        <ROIAnalysis
-                            score={fortune.luckScore}
-                            luckyElement={fortune.luckyElement}
-                        />
-                    </div>
-
-                    {/* 05 历史规律 */}
-                    <HistoryHeatmap uid={fortune.userId} />
-
-                    {/* 数据信息 */}
-                    <footer className="text-center text-white/40 text-sm pt-8">
-                        <div className="divider-gold w-32 mx-auto mb-6" />
-                        <p className="font-display tracking-wider">
-                            命运种子: <span className="gold-number">{fortune.seed}</span>
-                            <span className="mx-4 opacity-30">|</span>
-                            日期: <span className="text-white/55">{fortune.date}</span>
-                        </p>
-                        <p className="mt-2 text-white/35">* 同一用户ID同一天的结果始终一致</p>
-                    </footer>
-                </div>
+        <section className="report-panel change-scene">
+            <div className="detail-heading">
+                <h2>择境换签</h2>
+                <span>{area.name}属{sceneElements[scene]} · {area.motif}</span>
             </div>
+            <SceneTabs scene={scene} onChange={next => {
+                if (scene !== next) navigate({...current,scene:next});
+            }}/>
+            <div className="change-controls">
+                <Choices direction={direction} hour={hour} onDirection={setDirection} onHour={setHour}/>
+                <button className="small-action" onClick={() => navigate({...current, direction, hour})}
+                    disabled={direction === current.direction && hour === current.hour}>换签 <RefreshCw size={14}/></button>
+                {!best && <button className="small-action optimal-button" onClick={() => navigate({
+                    ...current, direction:report.bestDirection, hour:report.bestHour,
+                })}>取推荐方位与吉时</button>}
+            </div>
+            <p className="hint">当前签为{directions[report.direction]} · {hourText(report.hour)}。换选只影响契合与签文，日分和七十连保持不变。</p>
+        </section>
+
+        <PullResults results={pulls.results}/>
+        <div className="calendar-grid">
+            <TrendChart days={report.days}/>
+            <HistoryHeatmap days={report.days}/>
+        </div>
+
+        <section className={comparison ? "report-panel compare compared" : "report-panel compare"}>
+            <div className="detail-heading"><h2>好友对比</h2><Users size={19}/></div>
+            {comparison && <div className="duel">
+                <span>UID {uid}<b>{score} · {report.level}</b></span>
+                <i>{comparison.score === score ? '平分' : 'VS'}</i>
+                <span>UID {comparison.uid}<b>{comparison.score} · {comparison.level}</b></span>
+            </div>}
+            <form onSubmit={e => {
+                e.preventDefault();
+                if (!isValidUid(friend)) { setError('请输入 6–12 位数字 UID'); return; }
+                if (friend === uid) { setError('请填写不同的 UID'); return; }
+                navigate({...current,compare:friend});
+            }}>
+                <label className="uid-field">
+                    <input aria-label="好友 UID" value={friend} onChange={e => {
+                        setFriend(e.target.value); setError('');
+                    }} maxLength={12} inputMode="numeric" placeholder="输入好友 UID" autoComplete="off"/>
+                </label>
+                <button className="small-action" type="submit">比一比<ArrowRight size={15}/></button>
+                {comparison && <button type="button" className="small-action" onClick={() => navigate({...current,compare:undefined})}>移除</button>}
+            </form>
+            {error && <p className="input-error" role="alert">{error}</p>}
+            <p className="hint">对比采用同一签日，复制的对比链接含双方 UID。</p>
+        </section>
+        <footer>非官方同人作品 <i/> 仅供娱乐，运势不影响实际唤取概率</footer>
+    </>;
+}
+
+function Report({ query }: {query: string}) {
+    const router = useRouter();
+    const {state, retry} = useReading(query);
+    const selected = new URLSearchParams(query).get('scene');
+    const scene = isScene(selected) ? selected : 'jinzhou';
+    function navigate(input: FortuneRequest) {
+        const url = reportUrl(input);
+        if (url === window.location.pathname + window.location.search) retry();
+        else router.push(url, {scroll:false});
+    }
+    useEffect(() => {
+        if (state.status !== 'ready') return;
+        window.scrollTo(0, 0);
+    }, [state]);
+
+    return <Scenery report scene={scene}>
+        <Navbar scene={scene} onRecent={uid => {
+            saveRecentUid(uid);
+            navigate({uid, scene, date: getLocalDateStr(), v: 2});
+        }}/>
+        <main className="report-body">
+            {state.status === 'ready' ? <Sheet key={state.report.date} report={state.report} navigate={navigate}/> :
+                <section className="loading" role="status">
+                    <p>{state.status === 'loading' ? '正在解签…' : state.status === 'invalid'
+                        ? '签笺链接无效，请检查 UID、日期或方位。' : '解签服务暂时不可用，请稍后重试。'}</p>
+                    {state.status === 'error' && <button className="small-action" onClick={retry}>再试一次</button>}
+                    <Link href="/">返回首页</Link>
+                </section>}
         </main>
-    );
+    </Scenery>;
+}
+
+export default function ReportView() {
+    const query = useSearchParams().toString();
+    return <Report key={query} query={query}/>;
 }

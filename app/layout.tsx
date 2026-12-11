@@ -1,37 +1,16 @@
-import type { Metadata } from 'next';
-import { Inter, Rajdhani } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
-
-const inter = Inter({
-    subsets: ['latin'],
-    variable: '--font-inter',
-});
-
-const rajdhani = Rajdhani({
-    weight: ['400', '500', '600', '700'],
-    subsets: ['latin'],
-    variable: '--font-rajdhani',
-});
+import './report.css';
+import '../components/details.css';
+import '../components/share.css';
 
 export const metadata: Metadata = {
-    title: '鸣潮运势检测器 | Wuthering Waves Fortune Detector',
-    description: '检测你在《鸣潮》中今日的抽卡运势，获取幸运属性和模拟七十连结果',
-    keywords: ['鸣潮', 'Wuthering Waves', '抽卡', '运势', '模拟器'],
-    themeColor: '#0d0d0d',
+    title: '听潮问签 · 鸣潮每日运势 | WutherLuck',
+    description: '游历今州、玄方城、星炬学院、拉古那与七丘，定方位、择时辰，求一支今日签。非官方鸣潮同人娱乐工具。',
+    referrer: 'no-referrer',
 };
+export const viewport: Viewport = { themeColor: '#071523' };
 
-export default function RootLayout({
-    children,
-}: {
-    children: React.ReactNode;
-}) {
-    return (
-        <html lang="zh-CN" className={`${inter.variable} ${rajdhani.variable}`}>
-            <body className={`${inter.className} min-h-screen`}>
-                {/* 纹理覆盖层 */}
-                <div className="fixed inset-0 texture-overlay z-0" />
-                {children}
-            </body>
-        </html>
-    );
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+    return <html lang="zh-CN"><body>{children}</body></html>;
 }

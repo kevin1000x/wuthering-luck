@@ -1,8 +1,9 @@
 /**
- * 战绩分享与对比链接工具（纯客户端，零后端）
+ * 战绩分享与对比链接工具（浏览器本地存储）
  */
 
-import { DailyFortuneData } from './dailyLuck';
+import type { FortuneRequest } from './contract';
+import { isValidUid } from './dailyLuck';
 
 export interface RecentUid {
     uid: string;
@@ -12,32 +13,26 @@ export interface RecentUid {
 const RECENT_KEY = 'ww-luck-recent-uids';
 const RECENT_LIMIT = 6;
 
-/** 生成可发布到群聊的文字战绩（自带链接，接收者打开即见结果） */
-export function buildRecordText(fortune: DailyFortuneData, origin: string): string {
-    const results = fortune.simulatedPull.results;
-    const star5 = results.filter(r => r.rarity === 5).length;
-    const star4 = results.filter(r => r.rarity === 4).length;
-    return [
-        `🔮 鸣潮今日运势 ${fortune.luckScore}分 ${fortune.luckLevel}`,
-        `七十连：${star5}金${star4}紫 | 幸运属性【${fortune.luckyElement}】`,
-        `UID ${fortune.userId}`,
-        `▶ ${origin}/report?uid=${fortune.userId}`,
-    ].join('\n');
-}
-
-/** 对比链接：打开即见 uid 的结果页 + 与 compare 的对比 */
-export function buildCompareLink(uid: string, compareUid: string | null, origin: string): string {
-    const params = new URLSearchParams({ uid });
-    if (compareUid) params.set('compare', compareUid);
-    return `${origin}/report?${params.toString()}`;
+/** 只写入复现这张签所需的参数。正北和子时的值都是 0。 */
+export function reportUrl(input: FortuneRequest): string {
+    const { uid, date, scene, direction, hour, v, compare } = input;
+    const params = new URLSearchParams({ uid, date, scene });
+    if (direction != null) params.set('direction', String(direction));
+    if (hour != null) params.set('hour', String(hour));
+    params.set('v', String(v));
+    if (compare) params.set('compare', compare);
+    return `/report?${params.toString()}`;
 }
 
 export function loadRecentUids(): RecentUid[] {
     try {
         const raw = localStorage.getItem(RECENT_KEY);
         if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.slice(0, RECENT_LIMIT) : [];
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(item =>
+            typeof item?.uid === 'string' && isValidUid(item.uid) && Number.isFinite(item.ts)
+        ).slice(0, RECENT_LIMIT);
     } catch {
         return [];
     }

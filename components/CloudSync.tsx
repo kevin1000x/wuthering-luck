@@ -136,7 +136,7 @@ export default function CloudSync() {
                 ) : (
                     <div>
                         <p className="text-white/40 text-sm mb-3 leading-relaxed">
-                            登录后可跨设备同步收藏的 UID，历史运势依旧本地即时计算。
+                            仅在登录后同步收藏的 UID。求签记录不写入数据库。
                         </p>
                         <div className="flex gap-2">
                             <input

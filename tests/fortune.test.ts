@@ -1,0 +1,126 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { POST } from '../app/api/fortune/route';
+import * as history from '../app/api/fortune/history/route';
+import { directions, hours, sceneElements } from '../lib/contract';
+import type { FortuneRequest, SceneId } from '../lib/contract';
+import { getFortuneReport } from '../lib/fortune';
+import { verses } from '../lib/verses';
+
+const sample: FortuneRequest = { uid: '123456', date: '2024-02-04', scene: 'jinzhou', v: 2 };
+
+function request(body: unknown) {
+    return new Request('https://example.org/api/fortune', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+}
+
+test('立春交节换季，按日干与节气修正原始分数，子时不跨日', () => {
+    const report = getFortuneReport({ ...sample, direction: 0, hour: 0 });
+    assert.equal(report.term, '立春');
+    assert.equal(report.ganzhi, '戊戌');
+    assert.equal(report.phase, '水');
+    assert.equal(report.luckyElement, '衍射');
+    // 基础分 28，戊土克水，春木为水所生。正北、子时均为水，今州为木。
+    assert.equal(report.score, Math.round(15 + 0.7 * 28 - 5 * 2 + 3 * 0));
+    assert.equal(report.level, '平');
+    assert.equal(report.affinity, 1 + 1 + 2 + 2 - 1);
+    assert.equal(getFortuneReport({ ...sample, date: '2024-02-03' }).term, '大寒');
+    assert.equal(getFortuneReport({ ...sample, direction: 4, hour: 6 }).affinity, 0);
+    assert.equal(getFortuneReport({ ...sample, direction: 1, hour: 1 }).affinity, -5);
+});
+
+test('五地各 96 种选择共用一个日分，吉时方位全局最优，签号和契合档次对应', () => {
+    const baseline = getFortuneReport(sample);
+    const tiers = new Set<string>();
+    for (const scene of Object.keys(sceneElements) as SceneId[]) {
+        const current = { ...sample, scene };
+        const auto = getFortuneReport(current);
+        let max = -Infinity;
+        for (let direction = 0; direction < directions.length; direction++) {
+            for (let hour = 0; hour < hours.length; hour++) {
+                const result = getFortuneReport({ ...current, direction, hour });
+                max = Math.max(max, result.affinity);
+                assert.equal(result.direction, direction);
+                assert.equal(result.hour, hour);
+                assert.equal(result.score, baseline.score);
+                assert.equal(result.luckyElement, baseline.luckyElement);
+                assert.equal(result.bestDirection, auto.bestDirection);
+                assert.equal(result.bestHour, auto.bestHour);
+                const tier = result.affinity >= 4 ? 0 : result.affinity >= 0 ? 1 : 2;
+                assert.equal(result.affinityLabel, ['天时地利', '顺势而行', '静候潮生'][tier]);
+                assert.equal(Math.floor((result.verseNumber - 1) / 8), tier);
+                assert.ok(result.verse?.poem);
+                assert.equal(result.verse, verses[scene][result.verseNumber - 1]);
+                tiers.add(result.affinityLabel);
+            }
+        }
+        assert.equal(getFortuneReport({
+            ...current, direction: auto.bestDirection, hour: auto.bestHour,
+        }).affinity, max);
+    }
+    assert.equal(tiers.size, 3);
+});
+
+test('摇签与显式择时的链接可重放，单选方位或时辰时仅补齐缺失项', () => {
+    const auto = getFortuneReport(sample);
+    assert.deepEqual(auto, getFortuneReport(sample));
+    assert.deepEqual(auto, getFortuneReport({ ...sample, direction: auto.direction, hour: auto.hour }));
+    assert.equal(getFortuneReport({ ...sample, direction: 0 }).hour, auto.hour);
+    assert.equal(getFortuneReport({ ...sample, hour: 0 }).direction, auto.direction);
+});
+
+test('近 30 日与七日趋势按报告日统一推演，覆盖闰日、跨年与交节标识', () => {
+    const leap = getFortuneReport({ ...sample, date: '2024-02-29' });
+    assert.equal(leap.days.length, 34);
+    assert.equal(leap.days[0].date, '2024-01-31');
+    assert.equal(leap.days[29].score, leap.score);
+    assert.equal(leap.score, 55);
+    assert.deepEqual(leap.days.slice(-7).map(day => day.date), [
+        '2024-02-27', '2024-02-28', '2024-02-29', '2024-03-01', '2024-03-02', '2024-03-03', '2024-03-04',
+    ]);
+    assert.deepEqual(leap.days.filter(day => day.term).map(day => [day.date, day.term]), [
+        ['2024-02-04', '立春'], ['2024-02-19', '雨水'],
+    ]);
+    const year = getFortuneReport({ ...sample, date: '2026-12-31' });
+    assert.equal(year.days[33].date, '2027-01-04');
+    for (const { date, score } of year.days) {
+        assert.equal(getFortuneReport({ ...sample, date }).score, score);
+        assert.ok(Number.isInteger(score) && score >= 0 && score <= 100);
+    }
+});
+
+test('好友按同日计分，API 禁止缓存且不回显额外字段或上传七十连结果', async () => {
+    const compare = '000003';
+    const other = getFortuneReport({ ...sample, uid: compare });
+    const mine = getFortuneReport(sample);
+    const response = await POST(request({ ...sample, compare, extra: 'unused' }));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('Cache-Control') ?? '', /no-store/);
+    assert.deepEqual(await response.json(), {
+        ...mine, comparison: { uid: compare, score: other.score, level: other.level },
+    });
+});
+
+test('非法 JSON、版本、UID、日期、地图、方向和时辰均拒绝且不回显 UID', async () => {
+    const bad = [
+        { v: 1 }, { v: '2' }, { uid: 123456 }, { uid: '12345' }, { uid: '1234567890123' },
+        { compare: '12345x' }, { compare: null }, { date: '2024-02-30' }, { date: '2023-02-29' },
+        { date: '2024-2-4' }, { date: '2101-01-01' }, { date: '1899-12-31' },
+        { scene: '__proto__' }, { scene: 'toString' }, { scene: 'nowhere' },
+        { direction: '0' }, { direction: 8 }, { direction: -1 }, { hour: 12 }, { hour: 0.5 }, { hour: null },
+    ];
+    for (const body of [null, '{', [], ...bad.map(fields => ({ ...sample, ...fields }))]) {
+        const response = await POST(request(body));
+        assert.equal(response.status, 400, JSON.stringify(body));
+        assert.match(response.headers.get('Cache-Control') ?? '', /no-store/);
+        assert.ok(!(await response.text()).includes(sample.uid));
+    }
+});
+
+test('云端历史读写入口默认关闭', () => {
+    assert.equal(history.GET().status, 404);
+    assert.equal(history.POST().status, 404);
+});

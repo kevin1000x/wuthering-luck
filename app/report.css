@@ -1,0 +1,90 @@
+.report { padding-bottom: 10px; }
+.report .scenic-bg { position: fixed; }
+.report .scenic-bg::after { background: linear-gradient(#03102080,#061421cc 85%); }
+.loading { display: flex; flex-direction: column; min-height: 65vh; justify-content: center; align-items: center; gap: 20px; text-align: center; }
+.loading a { color: var(--gold); }
+.report-body { width: min(91%,1080px); margin: auto; display: flex; flex-direction: column; gap: 20px; }
+.report-heading { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #e3dfd5; }
+.report-heading a { display: flex; align-items: center; gap: 6px; padding: 10px 0; }
+.report-heading a:hover { color: var(--gold); }
+.reading, .report-panel { border-radius: 6px; border: 1px solid var(--border); background: #061524e8; min-width: 0; padding: 26px 32px; }
+.reading { display: grid; position: relative; grid-template-columns: 42% 58%; align-items: center; overflow: hidden; padding: 0; border: 1px solid #e7c88e94; background: linear-gradient(95deg, #041426bb, #071624f5 53%); box-shadow: 0 14px 70px #01102059; }
+.reading::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--gold-hair); pointer-events: none; }
+.score-sheet { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 25px; font-size: 14px; text-shadow: 0 2px 5px var(--night); }
+.player { font-size: 13px; overflow-wrap: anywhere; letter-spacing: .06em; }
+.score-sun { position: relative; display: grid; place-content: center; justify-items: center; width: min(240px,21vw); aspect-ratio: 1; font: 600 24px/1.2 var(--serif); margin: 18px 0; border-radius: 50%; border: 1px solid; background: radial-gradient(#061728cd 41%, #0b1b2a80); box-shadow: inset 0 0 24px #f1d7a01c; }
+.score-sun::before, .score-sun::after { content:""; position: absolute; inset: -9px; border-radius: 50%; border: 1px solid; }
+.score-sun::before { border: 5px dotted; opacity:.6; }
+.score-sun::after { inset: 9px; opacity:.45; }
+.score-sun strong { font: 400 clamp(64px,7vw,98px)/1 Georgia, serif; letter-spacing: -.05em; margin-bottom: 7px; }
+.score-sheet p b { color: var(--accent); font-weight: 500; margin: 0 3px; }
+.score-sheet i { display: inline-block; border-left: 1px solid var(--border); height: 14px; vertical-align: middle; margin: 0 9px; }
+.verse-sheet { padding: 42px 10% 30px 5%; min-width: 0; }
+.verse-id { font-size: 14px; letter-spacing: .13em; color: var(--accent); }
+.verse-sheet h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin: 8px 0 12px; font: 600 clamp(28px,3vw,42px)/1.45 var(--serif); letter-spacing: .12em; color: #ffe6b2; }
+.verse-sheet h1 span { font-size: 15px; line-height: 1.8; padding: 0 7px 0 9px; border: 1px solid #eea28baf; border-radius: 3px; color: #ffcab0; background: #a84e314f; }
+.poem { font: 600 clamp(17px,1.5vw,21px)/1.7 var(--serif); letter-spacing:.05em; text-wrap:balance; }
+.meaning, .ritual p { color: #c8d4de; font-size: 15px; line-height: 1.8; margin-top: 6px; }
+.ritual { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 17px; }
+.ritual div, .optimal { color: var(--gold); display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 15px; }
+.optimal { margin: 14px 0 25px; font-size: 14px; color: #edf3f7; }
+.optimal strong { color: var(--night); background: var(--accent); padding: 0 4px; border-radius: 2px; margin-right: 6px; }
+.optimal svg { color: var(--accent); }
+.optimal svg:last-child { margin-left: 12px; }
+.calendar-grid { display:grid; grid-template-columns: 1fr 1fr; gap:20px; }
+.change-scene .scenes { margin:20px 0; gap:12px; }
+.change-scene .scene-tab { height:83px; }
+.change-scene .scene-label { font-size: 19px; }
+.change-controls, .compare form { display: flex; gap: 12px; align-items: center; margin-top: 16px; }
+.change-controls .choices { width: 46%; margin: 0; }
+.small-action { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 20px; font-size: 14px; color: var(--gold); border: 1px solid var(--gold-hair); border-radius: 4px; }
+.small-action:hover:not(:disabled) { border-color:var(--gold); background:#e6bd7221; }
+.small-action:disabled { opacity:.52; cursor: default; }
+.change-scene .hint, .compare .hint { font-size: 13px; margin:12px 0 0; }
+.report-body .compared { order: -1; }
+.report-body :is(.report-heading, .reading) { order: -2; }
+.compare .uid-field { min-width: 0; flex: 1; max-width: 360px; height:46px; }
+.duel { display:flex; gap: 25px; align-items: center; justify-content: center; margin: 16px 0 22px; }
+.duel span { display:grid; gap: 7px; font-size: 13px; text-align: center; color:var(--muted); }
+.duel b { font:600 22px var(--serif); color:var(--accent); }
+.duel i { color:var(--gold); font-family:Georgia, var(--serif); }
+@media (max-width: 900px) {
+  .calendar-grid { grid-template-columns: minmax(0,1fr); }
+  .report-panel { padding: 22px; }
+  .change-controls .choices { width: 55%; }
+}
+@media (max-width: 800px) {
+  .report-heading { font-size:12px; }
+  .report-body { gap:14px; }
+  .reading { display:block; background: linear-gradient(#031020a6, #071725f7 34%); }
+  .score-sheet { padding: 24px 15px 0; gap: 6px; }
+  .score-sun { width: 130px; margin: 12px 0 15px; font-size: 17px; }
+  .score-sun strong { font-size: 52px; margin-bottom: 3px; }
+  .verse-sheet { padding: 20px 22px 12px; text-align: center; }
+  .verse-sheet h1, .ritual div, .optimal { justify-content: center; gap: 7px; }
+  .verse-sheet h1 { margin: 4px 0; }
+  .verse-sheet h1 span { font-size: 12px; }
+  .poem { font-size: clamp(15px,4vw,19px); letter-spacing:0; }
+  .meaning, .ritual p { font-size: 14px; }
+  .ritual { margin-top: 12px; padding-top: 12px; }
+  .optimal { font-size: 13px; margin: 12px 0 17px; }
+  .optimal svg:last-child { margin-left: 0; }
+  .report-panel { padding: 17px 14px; }
+  .change-controls { flex-wrap:wrap; gap:8px; }
+  .change-controls .choices { flex-basis: 100%; }
+  .change-controls .small-action { flex:auto; }
+  .change-scene .scenes { gap: 4px; }
+  .change-scene .scene-label { font-size: clamp(12px,3.25vw,16px); letter-spacing: 0; }
+  .change-scene .scene-tab { height:70px; }
+  .compare form { gap: 6px; }
+  .compare .small-action { padding:0 10px; gap:4px; }
+  .duel { gap: 12px; }
+  .duel span { font-size: 11px; }
+}
+@media (max-width: 370px) {
+  .report-heading { font-size: 11px; }
+  .verse-sheet { padding: 18px 16px; }
+  .change-scene .scene-label { font-size: 11px; }
+  .optimal { gap: 4px; }
+  .small-action { padding: 0 8px; }
+}

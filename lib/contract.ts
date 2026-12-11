@@ -1,0 +1,44 @@
+import type { WutheringElement } from './dailyLuck';
+
+export const sceneElements = {
+    jinzhou: '木', xuanfang: '金', lahai: '火', ragunna: '水', septimont: '土',
+} as const;
+export type SceneId = keyof typeof sceneElements;
+export type Phase = typeof sceneElements[SceneId];
+
+export const directions = ['正北', '东北', '正东', '东南', '正南', '西南', '正西', '西北'] as const;
+export const hours = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const;
+export type Verse = { title: string; poem: string; meaning: string; place: string; ritual: string };
+
+export interface FortuneRequest {
+    uid: string;
+    date: string;
+    scene: SceneId;
+    direction?: number; // 从正北顺时针，0–7，留空自动摇签
+    hour?: number; // 子时为 0，0–11
+    compare?: string;
+    v: 2;
+}
+
+export interface DayScore {
+    date: string;
+    score: number;
+    term?: string; // 仅交节当日标注
+}
+
+export interface FortuneReport extends Required<Omit<FortuneRequest, 'compare'>> {
+    score: number;
+    level: string;
+    luckyElement: WutheringElement;
+    phase: Phase;
+    ganzhi: string;
+    term: string; // 当日所在节气
+    affinity: number;
+    affinityLabel: '天时地利' | '顺势而行' | '静候潮生';
+    bestDirection: number;
+    bestHour: number;
+    verse: Verse;
+    verseNumber: number;
+    days: DayScore[]; // 报告日前 29 天至后 4 天
+    comparison?: { uid: string; score: number; level: string };
+}

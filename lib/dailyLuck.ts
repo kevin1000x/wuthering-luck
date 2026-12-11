@@ -1,6 +1,5 @@
 /**
- * 每日运势工具库
- * 使用 SHA-256 哈希生成确定性种子
+ * 每日基础值与七十连。V2 的节气和五行加成由服务端 lib/fortune 单独计算。
  */
 
 // ==================== 类型定义 ====================
@@ -21,23 +20,6 @@ export interface PullSimResult {
     totalFiveStars: number;
     totalFourStars: number;
     pullCount: number;
-}
-
-export interface DailyFortuneData {
-    userId: string;
-    date: string;
-    seed: number;
-    luckScore: number;
-    luckyElement: WutheringElement;
-    luckLevel: string;
-    recommendation: string;
-    simulatedPull: PullSimResult;
-}
-
-export interface TrendDataPoint {
-    date: string;
-    score: number;
-    label: string;
 }
 
 // ==================== 常量 ====================
@@ -67,7 +49,7 @@ const UP_FIVE_STAR_POOL: Record<string, string> = {
     '洛可可': 'roccia',
     '菲比': 'phoebe',
     '赞妮': 'zani',
-    '卡提希娅': 'cantarella',
+    '卡提希娅': 'cartethyia',
     '布兰特': 'brant',
     '露帕': 'lupa',
     '奥古斯塔': 'augusta',
@@ -133,7 +115,7 @@ export function getLocalDateStr(date?: Date): string {
  * 简单的字符串哈希函数 (djb2变体 + 混淆)
  * 将 userId + date 转换为数字种子
  */
-function hashToSeed(str: string): number {
+export function hashToSeed(str: string): number {
     let hash = 5381;
 
     for (let i = 0; i < str.length; i++) {
@@ -301,95 +283,18 @@ export function getDailySeed(userId: string, date?: string): number {
     return hashToSeed(combined);
 }
 
-/**
- * 获取运势等级文字
- */
-function getLuckLevel(score: number): string {
-    if (score >= 90) return '🌟 超吉 - 天命所归！';
-    if (score >= 75) return '✨ 大吉 - 欧气护体！';
-    if (score >= 60) return '🍀 中吉 - 小有运气';
-    if (score >= 40) return '😊 小吉 - 平稳度日';
-    if (score >= 25) return '😐 平 - 中规中矩';
-    if (score >= 10) return '😔 小凶 - 稍有不顺';
-    return '💀 大凶 - 今日宜挂机';
-}
-
-/**
- * 获取运势建议
- */
-function getRecommendation(score: number, element: WutheringElement): string {
-    if (score >= 75) {
-        return `今天欧气满满！推荐使用【${element}】属性角色，适合抽卡！`;
-    }
-    if (score >= 50) {
-        return `运势尚可，使用【${element}】属性角色可能带来好运。`;
-    }
-    if (score >= 25) {
-        return `今日运势一般，建议专注日常任务，佩戴【${element}】角色转运。`;
-    }
-    return `今日不宜抽卡！建议挂机刷声骸，多用【${element}】角色积攒人品。`;
-}
-
-/**
- * 获取今日完整运势
- * @param userId 用户ID
- */
-export function getDailyFortune(userId: string): DailyFortuneData {
-    const date = getLocalDateStr();
+/** 原始随机流前三项的顺序决定历史七十连，任何签文或择时均不得插入。 */
+export function getDailyBase(userId: string, date: string) {
     const seed = getDailySeed(userId, date);
-
-    // 使用种子生成各项数据
     const rng = new SeededRNG(seed);
     const luckScore = rng.nextInt(0, 100);
     const luckyElement = rng.pick(WUTHERING_ELEMENTS);
-
-    // 模拟抽卡
     const gachaSeed = rng.nextInt(1, 2147483647);
-    const simulator = new SeededGachaSimulator(gachaSeed);
-    const simulatedPull = simulator.pullSimulated(DAILY_PULL_COUNT);
-
-    return {
-        userId,
-        date,
-        seed,
-        luckScore,
-        luckyElement,
-        luckLevel: getLuckLevel(luckScore),
-        recommendation: getRecommendation(luckScore, luckyElement),
-        simulatedPull,
-    };
+    return { seed, luckScore, luckyElement, gachaSeed };
 }
 
-/**
- * 获取指定日期的运势分数
- */
-export function getFortuneForDate(userId: string, date: string): number {
-    const seed = getDailySeed(userId, date);
-    const rng = new SeededRNG(seed);
-    return rng.nextInt(0, 100);
-}
-
-/**
- * 生成运势趋势数据 (过去2天 + 今天 + 未来4天)
- */
-export function generateTrendData(userId: string): TrendDataPoint[] {
-    const today = new Date();
-    const data: TrendDataPoint[] = [];
-
-    const dayLabels = ['前天', '昨天', '今天', '明天', '后天', '大后天', '第四天'];
-
-    for (let i = -2; i <= 4; i++) {
-        const date = new Date(today);
-        date.setDate(date.getDate() + i);
-        const dateStr = getLocalDateStr(date);
-        const score = getFortuneForDate(userId, dateStr);
-
-        data.push({
-            date: dateStr,
-            score,
-            label: dayLabels[i + 2],
-        });
-    }
-
-    return data;
+/** 模拟严格使用报告日，避免跨午夜或重放历史分享时错位。 */
+export function getDailyPulls(userId: string, date: string): PullSimResult {
+    const { gachaSeed } = getDailyBase(userId, date);
+    return new SeededGachaSimulator(gachaSeed).pullSimulated(DAILY_PULL_COUNT);
 }

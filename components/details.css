@@ -1,0 +1,241 @@
+.detail-heading, .detail-foot, .pull-controls, .month-selection, .pull-counts {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+
+.detail-heading h2 {
+    color: #f8f4e9;
+    font: 600 21px/1.4 var(--serif);
+    letter-spacing: .1em;
+}
+
+.detail-foot {
+    font-size: 12px;
+    margin-top: 17px;
+    padding-top: 12px;
+    border-top: 1px solid rgb(255 255 255 / .12);
+}
+
+[data-stars="5"] { --rarity: var(--gold); }
+[data-stars="4"] { --rarity: #d3b5fb; }
+[data-stars="3"] { --rarity: #9db8d3; }
+.pull-counts span { color: var(--rarity); }
+
+.pull-controls {
+    justify-content: flex-start;
+    gap: 6px;
+    margin: 18px 0 12px;
+}
+
+.pull-controls button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 0 9px;
+    min-height: 36px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+}
+
+.pull-controls button:last-child { margin-left: auto; padding-inline: 3px; }
+.pull-controls button:hover { color: white; }
+.pull-controls button[aria-pressed="true"] {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.pull-draws {
+    display: grid;
+    list-style: none;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+    gap: 8px;
+    padding-block: 3px;
+}
+
+.pull-draws[data-filter="all"] {
+    max-height: 348px;
+    overflow-y: auto;
+}
+
+.pull-draws li {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    color: var(--rarity);
+    height: 122px;
+    border-radius: 3px;
+    padding: 0 3px 8px;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    background:
+        radial-gradient(ellipse at 50% 20%, color-mix(in srgb, currentColor 15%, transparent), transparent 80%),
+        rgb(0 0 0 / .2);
+}
+
+.pull-draws li::after {
+    content: "";
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    top: 3px;
+    left: 50%;
+    background: currentColor;
+    transform: translateX(-50%) rotate(45deg);
+    opacity: .6;
+}
+
+.pull-draws li[data-stars="5"] { border-color: var(--gold); }
+.pull-draws li[data-stars="3"] { background: rgb(134 174 213 / .045); }
+
+.pull-serial, .pull-up {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    font: 500 11px/1.1 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.pull-up { right: 6px; left: auto; font-weight: 700; }
+
+.pull-seal {
+    display: grid;
+    place-items: center;
+    border: 1px solid;
+    border-radius: 8px 5px 7px 4px;
+    outline: 1px solid;
+    outline-offset: 2px;
+    height: 34px;
+    width: 33px;
+    margin-bottom: 11px;
+    font: 600 24px/1 var(--serif);
+    transform: rotate(-5deg);
+}
+
+.pull-draws img {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    mask-image: linear-gradient(transparent, black 26%, black 45%, transparent 86%);
+}
+
+.pull-draws svg { margin-bottom: 16px; opacity: .8; }
+.pull-name { color: #f4f3f0; font: 500 13px/1.6 var(--serif); }
+.pull-stars { font-size: 10px; line-height: 1.3; letter-spacing: .08em; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .pull-draws li { animation: unseal .4s ease-out backwards; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pull-controls button:last-child { display: none; }
+}
+
+@keyframes unseal {
+    from { opacity: 0; transform: perspective(420px) rotateY(70deg) translateY(5px); }
+}
+
+/* 七个时间点。图形与数字分别定位，窄屏下也无需旋转标签。 */
+.week-graph {
+    position: relative;
+    margin: 58px 0 61px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    height: 118px;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    background: repeating-linear-gradient(to top, rgb(255 255 255 / .1) 0 1px, transparent 1px 25%);
+    border-top: 1px solid rgb(255 255 255 / .1);
+}
+
+.week-graph svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.week-graph > div { position: relative; }
+.week-graph span, .week-graph time {
+    position: absolute;
+    width: 100%;
+    font-size: 13px;
+    text-align: center;
+}
+
+.week-graph span { color: white; padding-bottom: 10px; text-shadow: 0 1px 3px #000; }
+.week-graph span::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 8px;
+    height: 8px;
+    transform: translate(-50%, 50%) rotate(45deg);
+    background: #11222a;
+    border: 1.5px solid var(--accent);
+}
+
+.week-graph time { top: calc(100% + 12px); color: var(--muted); font-size: 12px; }
+.week-graph small { display: block; color: var(--accent); font-size: 11px; }
+.week-anchor span::after { background: var(--accent); outline: 1px solid; outline-offset: 2px; }
+.week-anchor span, .week-anchor time { color: var(--accent); font-weight: 600; }
+.week-anchor { background: linear-gradient(transparent, color-mix(in srgb, var(--accent) 8%, transparent)); }
+
+.month-heat {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: clamp(2px, .4vw, 6px);
+    margin: 24px 0 14px;
+}
+
+.month-heat button {
+    position: relative;
+    background: color-mix(in srgb, currentColor 18%, transparent);
+    border: 1px solid transparent;
+    border-radius: 2px;
+    min-height: 38px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.month-heat button:hover, .month-heat button[aria-pressed="true"] {
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 28%, transparent);
+}
+
+.month-heat span {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    background: currentColor;
+    top: 4px;
+    right: 4px;
+    transform: rotate(45deg);
+}
+
+.month-selection span:first-child { color: white; }
+.month-legend { gap: 4px; font-size: 11px; }
+.month-legend span { white-space: nowrap; }
+
+@media (max-width: 400px) {
+    .pull-controls { font-size: 12px; gap: 4px; }
+    .pull-controls button { padding-inline: 6px; }
+    .month-heat { grid-template-columns: repeat(6, 1fr); gap: 5px; }
+}
