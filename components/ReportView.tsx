@@ -196,7 +196,7 @@ function Sheet({report, navigate}: {report: FortuneReport; navigate: Navigate}) 
     const pulls = getDailyPulls(uid, date);
     return <>
         <div id="reading" role="group" aria-label={`签日 ${date}，${report.verse.title}，${report.score} 分`} tabIndex={-1} className="report-heading">
-            <Link href={`/?scene=${scene}`}><ArrowLeft size={17}/> 重新问签</Link>
+            <Link href={scene === 'jinzhou' ? '/' : `/scene/${scene}`}><ArrowLeft size={17}/> 重新问签</Link>
             <ReturnToday current={current} navigate={navigate}/>
             <span>{date}　{report.ganzhi}日 · {report.term}</span>
         </div>
@@ -231,7 +231,8 @@ function Report({query, positions}: {query: string; positions: React.RefObject<M
     }
     useEffect(() => {
         if (state.status !== 'ready') return;
-        jumpTo(positions.current.get(query) ?? 'reading');
+        const destination = positions.current.get(query);
+        if (destination) jumpTo(destination);
     }, [state, query, positions]);
 
     return <Scenery report scene={scene}>
@@ -240,6 +241,9 @@ function Report({query, positions}: {query: string; positions: React.RefObject<M
             navigate({uid, scene, date: getLocalDateStr(), v: 2}, 'reading');
         }}/>
         <main className="report-body">
+            <p className="sr-only" role="status" aria-atomic="true">
+                {state.status === 'ready' && `解签完成，${state.report.verse.title}，${state.report.score} 分，${state.report.level}。`}
+            </p>
             {state.status === 'ready' ? <Sheet key={state.report.date} report={state.report} navigate={navigate}/> :
                 <section className="loading" role="status">
                     <p>{state.status === 'loading' ? '正在解签…' : state.status === 'invalid'

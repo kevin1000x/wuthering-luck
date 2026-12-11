@@ -6,10 +6,20 @@ import type { SceneId } from '@/lib/contract';
 import Image from 'next/image';
 
 export function Scenery({ scene, children, report = false }: { scene: SceneId; children: ReactNode; report?: boolean }) {
+    const path = '/scenes/' + scene;
     return <div className={report ? 'experience report' : 'experience home'} data-scene={scene}
-        style={{'--accent': scenes[scene].accent, '--landscape': `url('/scenes/${scene}.webp')`} as CSSProperties}>
+        style={{
+            '--accent': scenes[scene].accent,
+            '--wide': `url('${path}.webp')`,
+            '--portrait': `url('${path}-mobile.webp')`,
+            '--placeholder': `url('${path}-small.webp')`,
+        } as CSSProperties}>
         <div className="scenic-bg" aria-hidden="true">
-            <Image key={scene} src={`/scenes/${scene}.webp`} alt="" fill unoptimized priority />
+            <picture key={scene}>
+                <source media="(max-width: 800px) and (max-aspect-ratio: 4/5)" srcSet={path + '-mobile.webp'} />
+                <Image src={path + '.webp'} alt="" fill unoptimized loading="eager" fetchPriority="high"
+                    onLoad={e => e.currentTarget.classList.add('scenic-loaded')}/>
+            </picture>
         </div>
         {children}
     </div>;

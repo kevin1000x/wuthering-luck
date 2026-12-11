@@ -96,6 +96,7 @@ export default function ShareActions(props: ShareProps) {
 
 function SharePanel({ report, nickname, results, href }: ShareProps & { href: string }) {
     const card = useRef<HTMLDivElement>(null);
+    const saveButton = useRef<HTMLButtonElement>(null);
     const privacy = useId();
     const { copy, feedback } = useClipboard();
     const [saving, setSaving] = useState(false);
@@ -178,7 +179,7 @@ function SharePanel({ report, nickname, results, href }: ShareProps & { href: st
                 <button type="button" onClick={() => copy(record, '战绩')} aria-describedby={privacy}>
                     <Copy size={15} aria-hidden="true" />复制战绩
                 </button>
-                <button type="button" onClick={save} aria-disabled={saving} aria-describedby={privacy}>
+                <button ref={saveButton} type="button" onClick={save} aria-disabled={saving} aria-describedby={privacy}>
                     <Download size={15} aria-hidden="true" />{saving ? '绘制中…' : '保存签笺'}
                 </button>
                 <button type="button" onClick={() => copy(window.location.origin + href, '链接')} aria-describedby={privacy}>
@@ -199,7 +200,14 @@ function SharePanel({ report, nickname, results, href }: ShareProps & { href: st
                     </div>
                     {/* 本地生成的 PNG，保留原图方便长按保存。 */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={preview.url} alt={`${scene.name} · ${title} · ${report.score} 分 · ${verse.poem}`} />
+                    <img src={preview.url} alt={`${scene.name} · ${title} · ${report.score} 分 · ${verse.poem}`}
+                        onLoad={event => {
+                            // 生成期间用户已滚走时保持阅读位置。
+                            const rect = saveButton.current?.getBoundingClientRect();
+                            if (preview.mobile && rect && rect.top > 0 && rect.bottom <= window.innerHeight) {
+                                event.currentTarget.closest('details')?.scrollIntoView({block: 'nearest'});
+                            }
+                        }}/>
                 </details>
             )}
 

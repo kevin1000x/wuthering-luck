@@ -12,6 +12,7 @@ test('旧版接口缺少解签明细时仍可看签和七十连', async t => {
     });
     await page.goto('/report?uid=123456');
     await page.locator('.verse-id').waitFor();
+    await page.getByRole('status').filter({hasText: /解签完成，.+，\d+ 分/}).waitFor({state: 'attached'});
     assert.equal(await page.getByRole('button', {name:'五行解签'}).count(), 0);
     await page.getByRole('button', {name:'全部 70 抽'}).click();
     assert.equal(await page.locator('.pull-draws li').count(), 70);

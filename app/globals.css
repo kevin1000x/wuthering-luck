@@ -25,16 +25,24 @@ button:disabled { cursor: wait; }
 :focus-visible { outline: 2px solid var(--accent, var(--gold)); outline-offset: 4px; }
 button:focus:not(:focus-visible) { outline: none; }
 svg.lucide { stroke-width: 1.6; flex-shrink: 0; }
-.experience { position: relative; isolation: isolate; min-height: 100svh; }
+.experience { position: relative; isolation: isolate; min-height: 100svh; --landscape: var(--wide); }
+@media (max-width: 800px) and (max-aspect-ratio: 4/5) {
+  .experience { --landscape: var(--portrait); }
+}
 .home { overflow-x: clip; display: flex; flex-direction: column; }
 .scenic-bg { position: absolute; z-index: -2; pointer-events: none; inset: 0; background: #071825; overflow: hidden; }
-.scenic-bg img { object-fit: cover; object-position: right center; animation: appear .6s ease-out; }
+.scenic-bg::before {
+  content:""; position:absolute; inset:-12px; filter:blur(8px);
+  background: var(--placeholder) right center / cover;
+}
+.scenic-bg img { object-fit: cover; object-position: right center; }
+.scenic-loaded { animation: appear .48s ease-out; }
 .scenic-bg::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(180deg,#03101dac,transparent 20%, transparent 61%, #03121fd1 91%, #03121ff7),
               linear-gradient(90deg,#0414229c 0%,#04142277 32%,transparent 70%);
 }
-@keyframes appear { from { opacity: .3; } }
+@keyframes appear { from { opacity: .65; } }
 .topbar { width: 90%; max-width: 1680px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: clamp(76px,10vh,110px); }
 .brand, .topbar nav, .topbar nav button { display: flex; align-items: center; }
 .brand { font: 25px/1 Georgia, "Times New Roman", serif; letter-spacing: .025em; gap: 12px; color: #fff3d9; }
