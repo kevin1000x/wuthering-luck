@@ -106,7 +106,8 @@ export default function Home({initialScene}: {initialScene: SceneId}) {
 
     return (
         <Scenery scene={scene}>
-            <Navbar scene={scene} onRecent={id => cast(id)} busy={casting}/>
+            <Navbar scene={scene} busy={casting}
+                onRecent={id => cast(id, draft && (!draft.uid || draft.uid === id) ? draft.name : undefined)}/>
             <main className="hero">
                 <div className="intro">
                     <DayMark />
@@ -120,7 +121,8 @@ export default function Home({initialScene}: {initialScene: SceneId}) {
                                     aria-describedby={error ? 'uid-error' : undefined}
                                     inputMode="numeric" enterKeyHint="go" autoComplete="off" placeholder="输入鸣潮 UID（6–12 位数字）"
                                     onChange={e => { setUid(e.target.value); setError(''); }} />
-                                <button type="button" aria-label="设置昵称" onClick={() => setEditing(true)}>
+                                <button type="button" aria-label={name ? `设置昵称（当前：${name}）` : '设置昵称'}
+                                    onClick={() => setEditing(true)}>
                                     <Feather size={16}/><span>{name || '昵称'}</span>
                                 </button>
                             </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { directions, type SceneId } from '@/lib/contract';
 import { scenes } from '@/lib/scenes';
 
@@ -8,6 +8,15 @@ const bearings = ['北', '东北', '东', '东南', '南', '西南', '西', '西
 const trigrams = ['010', '100', '001', '110', '101', '000', '011', '111'];
 const names = ['坎', '艮', '震', '巽', '离', '坤', '兑', '乾'];
 const indices = Array.from({ length: 8 }, (_, i) => i);
+
+// 144 道外圈刻度合并为两条路径（细刻度、每 7.5° 一道的粗刻度），代替 144 个独立元素。
+const ticks = [false, true].map(major => Array.from({ length: 144 }, (_, i) => i)
+    .filter(i => (i % 3 === 0) === major)
+    .map(i => {
+        const a = i * 2.5 * Math.PI / 180;
+        const at = (r: number) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
+        return `M${at(252)}L${at(major ? 240 : 247)}`;
+    }).join(''));
 
 function Engraving({ id }: { id: string }) {
     return (
@@ -17,9 +26,8 @@ function Engraving({ id }: { id: string }) {
                 <circle key={r} r={r} opacity={i === 9 ? .35 : .75} strokeWidth={i === 4 ? 1.6 : .9} />)}
             <circle r="263" strokeDasharray="1 6" opacity=".7" />
             <circle r="126" strokeDasharray="1 5" />
-            {Array.from({ length: 144 }, (_, i) =>
-                <path key={i} transform={`rotate(${i * 2.5})`} opacity={i % 3 ? .66 : 1}
-                    d={`M0 -252v${i % 3 === 0 ? 12 : 5}`} />)}
+            <path d={ticks[0]} opacity={.66} />
+            <path d={ticks[1]} />
             {indices.map(i => (
                 <g key={i} transform={`rotate(${45 * i})`}>
                     <path d="M-4 -266 0 -287 4 -266 0 -255Z" fill="currentColor" />
@@ -105,7 +113,11 @@ export default function Compass({ scene, value, onSelect, onActivate, spinning }
     const [dragAngle, setDragAngle] = useState<number>();
     const gesture = useRef<Gesture | null>(null);
     const buttons = useRef<Array<HTMLButtonElement | null>>([]);
-    const angle = dragAngle ?? (value == null ? 28 : value * 45);
+    // 取与上一帧最近的等价角，松手或键盘从西北跳到正北时不再整圈回转。
+    const shown = useRef(28);
+    const target = dragAngle ?? (value == null ? 28 : value * 45);
+    const angle = target + 360 * Math.round((shown.current - target) / 360);
+    useLayoutEffect(() => { shown.current = angle; });
 
     function cancelDrag() {
         gesture.current = null;

@@ -16,7 +16,8 @@ export function isFortuneRequest(body: unknown): body is FortuneRequest {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
     const { uid, compare, date, scene, direction, hour, v } = body as Record<string, unknown>;
     if (v !== 2 || typeof uid !== 'string' || !isValidUid(uid)) return false;
-    if (compare !== undefined && (typeof compare !== 'string' || !isValidUid(compare))) return false;
+    // 与分享链接解析一致：不允许和自己对比
+    if (compare !== undefined && (typeof compare !== 'string' || !isValidUid(compare) || compare === uid)) return false;
     if (typeof scene !== 'string' || !Object.prototype.hasOwnProperty.call(sceneElements, scene)) return false;
     if (!validIndex(direction, directions.length) || !validIndex(hour, hours.length)) return false;
     return validFortuneDate(date);
