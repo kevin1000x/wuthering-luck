@@ -6,6 +6,7 @@ import { getDailyBase, hashToSeed, isValidUid } from './dailyLuck';
 import { verses } from './verses';
 
 const seasonPhases: Phase[] = ['木', '火', '金', '水'];
+const EARTH_DAYS = 18;
 
 function parseDay(date: string): SolarDay {
     const [year, month, day] = date.split('-').map(Number);
@@ -16,7 +17,7 @@ export function isFortuneRequest(body: unknown): body is FortuneRequest {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
     const { uid, compare, date, scene, direction, hour, v } = body as Record<string, unknown>;
     if (v !== 2 || typeof uid !== 'string' || !isValidUid(uid)) return false;
-    if (compare !== undefined && (typeof compare !== 'string' || !isValidUid(compare))) return false;
+    if (compare !== undefined && (typeof compare !== 'string' || !isValidUid(compare) || compare === uid)) return false;
     if (typeof scene !== 'string' || !Object.prototype.hasOwnProperty.call(sceneElements, scene)) return false;
     if (!validIndex(direction, directions.length) || !validIndex(hour, hours.length)) return false;
     return validFortuneDate(date);
@@ -24,6 +25,18 @@ export function isFortuneRequest(body: unknown): body is FortuneRequest {
 
 function personalPhase(uid: string) {
     return phases[hashToSeed(`v2:phase:${uid}`) % phases.length];
+}
+
+/**
+ * tyme4ts 以冬至为 0，立春为 3。按四立交节日换季，每六个节气一季。
+ * 四立前十八日为土旺用事，时节属土。五行各占约五分之一的年份，五种本命的全年时节修正均值都接近 0。
+ */
+export function seasonOf(day: SolarDay): Phase {
+    const term = day.getTermDay().getSolarTerm();
+    const offset = (term.getIndex() + 21) % 24; // 立春为 0
+    const nextStart = term.next(6 - offset % 6);
+    if (nextStart.getSolarDay().subtract(day) <= EARTH_DAYS) return '土';
+    return seasonPhases[Math.floor(offset / 6)];
 }
 
 /** 全程使用客户端选定的公历日，避免服务器时区和夏令时影响分享复现。 */
@@ -34,8 +47,7 @@ function calendar(day: SolarDay) {
     const cycle = day.getSixtyCycleDay().getSixtyCycle();
     const termDay = day.getTermDay();
     const term = termDay.getSolarTerm();
-    // tyme4ts 以冬至为 0，立春为 3。按交节日换季，每六个节气一季。
-    const season = seasonPhases[Math.floor(((term.getIndex() + 21) % 24) / 6)];
+    const season = seasonOf(day);
     return {
         date,
         ganzhi: cycle.getName(),
@@ -56,7 +68,7 @@ function dailyScore(uid: string, personal: Phase, day: ReturnType<typeof calenda
     return { score, luckyElement, base, stemBonus, seasonBonus };
 }
 
-function level(score: number) {
+export function scoreLevel(score: number) {
     if (score >= 90) return '超吉';
     if (score >= 75) return '大吉';
     if (score >= 60) return '中吉';
@@ -104,7 +116,7 @@ export function getFortuneReport(request: FortuneRequest): FortuneReport {
         };
     });
     const report: FortuneReport = {
-        v: 2, uid, date, scene, score, level: level(score), phase, days,
+        v: 2, uid, date, scene, score, level: scoreLevel(score), phase, days,
         luckyElement,
         ganzhi: today.ganzhi, term: today.term,
         ...reading,
@@ -112,7 +124,7 @@ export function getFortuneReport(request: FortuneRequest): FortuneReport {
     };
     if (compare) {
         const other = dailyScore(compare, personalPhase(compare), today).score;
-        report.comparison = { uid: compare, score: other, level: level(other) };
+        report.comparison = { uid: compare, score: other, level: scoreLevel(other) };
     }
     return report;
 }

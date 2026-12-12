@@ -1,10 +1,13 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
+import { SolarDay } from 'tyme4ts';
 import { POST } from '../app/api/fortune/route';
 import * as history from '../app/api/fortune/history/route';
+import { phases, relation } from '../lib/affinity';
 import { directions, directionPhases, hours, hourPhases, sceneElements } from '../lib/contract';
-import type { FortuneRequest, SceneId } from '../lib/contract';
-import { getFortuneReport } from '../lib/fortune';
+import type { FortuneRequest, Phase, SceneId } from '../lib/contract';
+import { getFortuneReport, scoreLevel, seasonOf } from '../lib/fortune';
+import { scoreTone } from '../lib/scoreTone';
 import { verses } from '../lib/verses';
 
 const sample: FortuneRequest = { uid: '123456', date: '2024-02-04', scene: 'jinzhou', v: 2 };
@@ -34,6 +37,49 @@ test('立春交节换季，按日干与节气修正原始分数，子时不跨�
     assert.equal(getFortuneReport({ ...sample, date: '2024-02-03' }).term, '大寒');
     assert.equal(getFortuneReport({ ...sample, direction: 4, hour: 6 }).affinity, 0);
     assert.equal(getFortuneReport({ ...sample, direction: 1, hour: 1 }).affinity, -5);
+});
+
+test('四立前十八日为土旺用事，五种本命的全年时节修正均值接近 0', () => {
+    const season = (date: string) => getFortuneReport({ ...sample, date }).explanation.season;
+    // 2024 年立春 2-4、立夏 5-5、立秋 8-7、立冬 11-7。土旺取四立之前的十八天。
+    for (const [before, first, last, start, previous, next] of [
+        ['2024-01-16', '2024-01-17', '2024-02-03', '2024-02-04', '水', '木'],
+        ['2024-04-16', '2024-04-17', '2024-05-04', '2024-05-05', '木', '火'],
+        ['2024-07-19', '2024-07-20', '2024-08-06', '2024-08-07', '火', '金'],
+        ['2024-10-19', '2024-10-20', '2024-11-06', '2024-11-07', '金', '水'],
+    ]) {
+        assert.equal(season(before), previous, before);
+        assert.equal(season(first), '土', first);
+        assert.equal(season(last), '土', last);
+        assert.equal(season(start), next, start);
+    }
+    // 四年共 1461 天。修正值按日计权，五种本命的均值差应远小于 1 分。
+    const counts = new Map<Phase, number>();
+    let day = SolarDay.fromYmd(2024, 1, 1);
+    for (let i = 0; i < 1461; i++, day = day.next(1)) {
+        const current = seasonOf(day);
+        counts.set(current, (counts.get(current) ?? 0) + 1);
+    }
+    assert.equal(counts.size, 5);
+    for (const phase of phases) {
+        let sum = 0;
+        for (const [current, n] of counts) sum += n * 3 * relation(current, phase);
+        assert.ok(Math.abs(sum / 1461) < 0.1, `${phase} 时节修正均值 ${sum / 1461}`);
+    }
+});
+
+test('运势色与等级一一对应，同一等级只有一种颜色', () => {
+    const toneOf = new Map<string, string>();
+    for (let score = 0; score <= 100; score++) {
+        const level = scoreLevel(score);
+        const tone = scoreTone(score);
+        assert.equal(toneOf.get(level) ?? tone, tone, `${score} 分 ${level}`);
+        toneOf.set(level, tone);
+    }
+    assert.deepEqual(Object.fromEntries(toneOf), {
+        大凶: 'text-ww-danger', 小凶: 'text-ww-danger', 平: 'text-ww-amber',
+        小吉: 'text-ww-mint', 中吉: 'text-ww-mint', 大吉: 'text-ww-gold', 超吉: 'text-ww-gold',
+    });
 });
 
 test('解签保留五项契合顺序，日分只在合计后取整并限制在 0–100 分', () => {
@@ -134,10 +180,10 @@ test('好友按同日计分，API 禁止缓存且不回显额外字段或上传�
     });
 });
 
-test('非法 JSON、版本、UID、日期、地图、方向和时辰均拒绝且不回显 UID', async () => {
+test('非法 JSON、版本、UID、好友、日期、地图、方向和时辰均拒绝且不回显 UID', async () => {
     const bad = [
         { v: 1 }, { v: '2' }, { uid: 123456 }, { uid: '12345' }, { uid: '1234567890123' },
-        { compare: '12345x' }, { compare: null }, { date: '2024-02-30' }, { date: '2023-02-29' },
+        { compare: '12345x' }, { compare: null }, { compare: sample.uid }, { date: '2024-02-30' }, { date: '2023-02-29' },
         { date: '2024-2-4' }, { date: '2101-01-01' }, { date: '1899-12-31' },
         { scene: '__proto__' }, { scene: 'toString' }, { scene: 'nowhere' },
         { direction: '0' }, { direction: 8 }, { direction: -1 }, { hour: 12 }, { hour: 0.5 }, { hour: null },
