@@ -72,7 +72,7 @@ test('窄屏导出横图请求失败时，等待并复用加载中的竖图', as
     const page = await start(t, 390);
     let release!: () => void;
     const waiting = new Promise<void>(resolve => { release = resolve; });
-    await page.route('**/scenes/xuanfang-mobile.webp', async route => {
+    await page.route('**/scenes/xuanfang-mobile.avif', async route => {
         await waiting;
         await route.continue();
     });
@@ -85,7 +85,7 @@ test('窄屏导出横图请求失败时，等待并复用加载中的竖图', as
     const requests: string[] = [];
     page.on('request', request => {
         const path = new URL(request.url()).pathname;
-        if (path === '/scenes/xuanfang.webp' || path === '/scenes/xuanfang-mobile.webp') requests.push(path);
+        if (path === '/scenes/xuanfang.webp' || path === '/scenes/xuanfang-mobile.avif') requests.push(path);
     });
     await page.route('**/scenes/xuanfang.webp', route => route.abort('failed'));
     const failed = page.waitForEvent('requestfailed', req => req.url().endsWith('/scenes/xuanfang.webp'));

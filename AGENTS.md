@@ -10,17 +10,19 @@ Next.js 14（App Router）+ React 18 + TypeScript + Tailwind CSS 3.4。图表用
 npm run dev      # 开发服务器 localhost:3000
 npm run build    # 生产构建
 npm run lint     # ESLint（extends next/core-web-vitals + next/typescript）
-npx tsc --noEmit # 类型检查（没有独立的 typecheck script）
+npm run typecheck # next typegen + tsc --noEmit
+npm test          # 单元测试（tsx --test tests/*.test.ts）
+npm run test:e2e  # 端到端（需先 next start；WL_ORIGIN 指定地址，CHROMIUM_PATH 可指向本机 Edge/Chrome）
 ```
 
-无测试框架；不要虚构 test 命令。
+`tests/fortune-pulls.test.ts` 冻结了原版 `6b563d6` 的七十连完整 JSON（星级、UP、`pullNumber`、角色名）。`pullNumber` 对四/五星恒为 0、常驻池含相里要都是被冻结的历史行为；要修正它们须先确认，并同步更新快照。
 
 ## ⚠️ 关键坑点（务必先读）
 
 1. **`next.config.js` 同时忽略了构建期的 TypeScript 错误和 ESLint 错误**。因此 `npm run build` 通过不代表代码正确——改完代码必须手动跑 `npx tsc --noEmit` 和 `npm run lint`。
 2. **确定性 RNG 契约**：`lib/dailyLuck.ts` 用 djb2 变体哈希把 `${userId}_${date}_${salt}` 转为种子，再经 LCG 驱动运势分数与抽卡模拟。改哈希函数、salt 字符串、LCG 参数或抽卡常量（保底/概率）都会改变所有老 UID 的历史结果，需确认是否有意为之。
 3. **日期统一用本地时区**：全站经 `lib/dailyLuck.ts` 的 `getLocalDateStr()` 生成 YYYY-MM-DD；不要再直接用 `toISOString()` 取日期（那是 UTC，东八区要到早上 8 点才换日）。2026-08-27 由 UTC 改为本地时区，此后种子才按当地日期翻转。
-4. **背景图是 `public/bg.webp`（约 120KB）**。原始 7.3MB PNG 已移除（git 历史可寻）；今后新增任何二进制素材必须先压缩再入库。
+4. **场景背景在 `public/scenes/`**：每个场景 `{id}.avif/.webp`（1672×941，桌面）、`{id}-mobile.avif/.webp`（752×941，母图右侧裁切）、`{id}-card.avif`（416×234，场景卡）、`{id}-small.webp`（260×146，占位与旧浏览器场景卡）。AVIF 优先、WebP 兜底：`<picture>`、`--landscape` 的 `image-set()` 与签笺复用逻辑三处要一起改。构图约束：主体只在画面最右约 15%，横向 55%–88% 留给罗盘。`public/bg.webp` 已无引用。今后新增任何二进制素材必须先压缩再入库。
 5. `.next/` 曾被误提交过，现已在 `.gitignore` 中——不要再把构建产物加回版本库。
 
 ## 架构边界
@@ -33,7 +35,7 @@ components/         7 个展示组件，全部 'use client'，从 page.tsx 接 p
 lib/dailyLuck.ts    核心纯逻辑：本地日期工具、种子哈希、SeededRNG(LCG)、保底抽卡模拟器、卡池
 ```
 
-- 所有计算都在浏览器端完成；**默认零后端、不上传数据**。可选的 Supabase 云端同步（魔法链接登录 + watchlist 收藏表，`lib/supabase.ts`/`lib/account.ts`/`components/CloudSync.tsx`，建表脚本 `supabase/schema.sql`）仅在配置了 `NEXT_PUBLIC_SUPABASE_*` 环境变量后启用，未配置时 UI 自动隐藏、行为与纯客户端一致——新增云端功能必须保持这一降级约定。
+- V2 起求签由 `POST /api/fortune` 无状态计算（UID 随请求发往本站，结果不落库、不共享缓存，见 README 与 `docs/WutherLuck-Handoff.md`），问签指南里的数据说明与此一致；不再是纯浏览器端计算。可选的 Supabase 云端同步（魔法链接登录 + watchlist 收藏表，`lib/supabase.ts`/`lib/account.ts`/`components/CloudSync.tsx`，建表脚本 `supabase/schema.sql`）仅在配置了 `NEXT_PUBLIC_SUPABASE_*` 环境变量后启用，未配置时 UI 自动隐藏、行为与纯客户端一致——新增云端功能必须保持这一降级约定。
 - 历史运势不落库：`getFortuneForDate` 可按日期确定性推演，任何"历史规律"类需求优先纯计算实现（见 `components/HistoryHeatmap.tsx`）。
 - 引入新组件时沿用现有模式：顶部 `'use client'` + 命名导出类型从 `@/lib/dailyLuck` 取。
 - 路径别名 `@/*` 映射到仓库根目录。
