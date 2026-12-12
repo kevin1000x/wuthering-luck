@@ -6,6 +6,7 @@ import '../report.css';
 import '@/components/details.css';
 import '@/components/share.css';
 
+// 分享预览沿用根布局的 openGraph/twitter；这里不要覆盖它们，任何元数据都不能带 UID。
 export const metadata: Metadata = {
     title: '运势签笺 · 听潮问签 | WutherLuck',
     robots: { index: false, follow: false },
