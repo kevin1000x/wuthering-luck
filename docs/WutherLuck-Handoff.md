@@ -4,6 +4,8 @@
 
 ## 给审查代理的任务
 
+请按 [全面独立审查任务](./WutherLuck-Review-Prompt.md) 执行审查并交付报告。本文提供版本基线、产品约束、代码入口和复现样例。
+
 请独立审查本次 V2 合并候选版本，先读产品约束，再比较生产基线与候选版本。直接给出能否合并的建议、按严重程度排序的问题、复现证据和建议补测。此次任务仅做审查，不修改产品代码、不推送、不合并、不发布，也不启用数据库。使用下方示例 UID 做本地测试即可。
 
 ## 版本与访问
@@ -50,7 +52,7 @@ git diff --name-status 8c7a2fd9adf4be77f3eb3fb7274ffbba32201fe6 HEAD
 git diff --stat 6b563d619f98ac6d3bb253cb648d868cc4dc5c5d...8c7a2fd9adf4be77f3eb3fb7274ffbba32201fe6
 ```
 
-如果第一条差异命令只列出 `docs/WutherLuck-Handoff.md`，可直接在当前目录测试。若还包含其他变更，可用以下命令在独立目录复现原候选版本，保留当前分支和交接文档。
+如果第一条差异命令只涉及本文与 `docs/WutherLuck-Review-Prompt.md`，可直接在当前目录测试。若还包含产品改动，请单独审查这些变更，并用以下命令在独立目录复现原候选版本，保留当前分支和交接文档。
 
 ```bash
 git worktree add --detach ../wutherluck-8c7a2fd 8c7a2fd9adf4be77f3eb3fb7274ffbba32201fe6
