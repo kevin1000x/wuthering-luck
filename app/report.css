@@ -67,6 +67,12 @@
 .alignment:last-child span { color: var(--accent); border-color: currentColor; }
 .alignment b { display: flex; align-items: center; gap: 6px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .alignment svg { color: var(--accent); }
+.alignment .recommend-cast {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; font-size: 13px;
+  color: var(--accent); border: 1px solid currentColor; border-radius: 2px;
+}
+.alignment .recommend-cast:hover { color: #fff; background: #ffffff0f; }
+.player-uid { white-space: nowrap; }
 .basis { display: grid; grid-template-columns: repeat(3,1fr); margin: 14px 0 10px; }
 .basis div { text-align: center; }
 .basis div + div { border-left: 1px solid var(--border); }

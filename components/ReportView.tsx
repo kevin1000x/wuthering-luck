@@ -196,7 +196,9 @@ function Sheet({report, navigate, selectedDate}: {
             <ReturnToday current={current} navigate={navigate}/>
             <span>{date}　{report.ganzhi}日 · {report.term}</span>
         </div>
-        <Reading report={report} pulls={pulls}/>
+        <Reading report={report} pulls={pulls} onRecommend={() => navigate({
+            ...current, direction: report.bestDirection, hour: report.bestHour,
+        }, 'reading')}/>
         <Sections/>
         {comparison && <Comparison {...props}/>}
         <Recast {...props}/>

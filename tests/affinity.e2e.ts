@@ -68,6 +68,25 @@ test('窄屏键盘预览十二时辰，零契合仅在换签后提交并与解�
     assert.match(await page.getByRole('dialog').innerText(), /本次契合\s*·\s*0/);
 });
 
+test('低契合的签可按推荐一键换签，日分与七十连不变，后退回到原签', async t => {
+    const page = await start(t, 390);
+    await page.goto('/report?uid=000123456&date=2026-12-11&scene=jinzhou&direction=3&hour=3&v=2');
+    await page.locator('#verse-title').filter({ hasText: '留白待鹤' }).waitFor();
+    const score = await page.locator('.score-sun strong').innerText();
+    const pulls = await page.locator('.score-sheet p').nth(1).innerText();
+    await page.getByRole('button', { name: '按推荐换签' }).click();
+    await page.locator('#verse-title').filter({ hasText: '天时地利' }).waitFor();
+    const params = new URL(page.url()).searchParams;
+    assert.equal(params.get('direction'), '0');
+    assert.equal(params.get('hour'), '1');
+    assert.equal(await page.locator('.score-sun strong').innerText(), score);
+    assert.equal(await page.locator('.score-sheet p').nth(1).innerText(), pulls);
+    assert.match(await page.locator('.alignment').first().innerText(), /已取吉时吉方/);
+    assert.equal(await page.getByRole('button', { name: '按推荐换签' }).count(), 0);
+    await page.goBack();
+    await page.locator('#verse-title').filter({ hasText: '留白待鹤' }).waitFor();
+});
+
 test('旧版响应没有五行明细时隐藏时辰表，仍能手动选择时辰', async t => {
     const page = await start(t, 768);
     await page.route('**/api/fortune', async route => {

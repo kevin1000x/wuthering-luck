@@ -14,11 +14,19 @@ export function Modal({ title, onClose, children }: {title: string; onClose: () 
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         const dialog = ref.current!;
-        dialog.showModal();
-        return () => dialog.close();
+        // iOS Safari 15.4 以前没有 showModal。退化为直接显示，仍可用关闭按钮或 Esc 关闭。
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+            return () => dialog.close();
+        }
+        dialog.setAttribute('open', '');
+        return () => dialog.removeAttribute('open');
     }, []);
     return <dialog className="wl-modal" aria-label={title} ref={ref}
-        onCancel={onClose} onClick={event => {if (event.target === ref.current) onClose();}}>
+        onCancel={onClose} onClick={event => {if (event.target === ref.current) onClose();}}
+        onKeyDown={event => {
+            if (event.key === 'Escape' && typeof ref.current?.showModal !== 'function') onClose();
+        }}>
         <div className="modal-sheet">
             <div className="modal-heading">
                 <h2>{title}</h2>

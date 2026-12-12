@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Clock3, Compass, MapPin, ScrollText } from 'lucide-react';
 import { directions, directionPhases, hours, hourPhases, sceneElements, type FortuneReport, type Phase } from '@/lib/contract';
 import type { PullSimResult } from '@/lib/dailyLuck';
@@ -26,6 +26,11 @@ const dial = <svg className="score-dial" aria-hidden="true" viewBox="-120 -120 2
 
 const signed = (n: number) => n > 0 ? '+' + n : String(n);
 
+// 土旺用事的十八天只会落在四立之前的两个节气里。
+const upcomingStart: Record<string, string> = {
+    小寒: '立春', 大寒: '立春', 清明: '立夏', 谷雨: '立夏', 小暑: '立秋', 大暑: '立秋', 寒露: '立冬', 霜降: '立冬',
+};
+
 function relationText(a: Phase, b: Phase, value: number) {
     if (value === 1) return '同属' + a;
     if (value === 2) return a + '生' + b;
@@ -45,7 +50,9 @@ function Explanation({ report }: { report: FortuneReport }) {
     ];
     return <div className="guide explanation">
         <h3>签日运势 · {report.score} 分</h3>
-        <p>你的本命属{phase}。{report.ganzhi}日，日干属{stem}，{report.term}所在的时节属{season}。</p>
+        <p>你的本命属{phase}。{report.ganzhi}日，日干属{stem}，{season === '土'
+            ? `时值${upcomingStart[report.term] ?? '四立'}前十八日，土旺用事，时节属土`
+            : `${report.term}所在的时节属${season}`}。</p>
         <dl className="basis">
             <div><dt>基础分</dt><dd>{base}</dd></div>
             <div><dt>日干修正</dt><dd>{signed(stemBonus)}</dd></div>
@@ -53,7 +60,7 @@ function Explanation({ report }: { report: FortuneReport }) {
         </dl>
         <p>三项相加后四舍五入，分数限定在 0 到 100。同一 UID 当天的分数固定。</p>
         <h3>本次契合 · {signed(affinity)}</h3>
-        <p>{directions[direction]}属{d}，{hours[hour]}时属{h}，{scenes[scene].name}属{place}。每行以后者为「我」，生我 +2，同我 +1，我生 0，我克 −1，克我 −2。</p>
+        <p>{directions[direction]}属{d}，{hours[hour]}时属{h}，{scenes[scene].name}属{place}。每行以本命、场景或日干为「我」，生我 +2，同我 +1，我生 0，我克 −1，克我 −2。</p>
         <dl className="factors">
             {rows.map(([label, a, b], i) => <div key={label}>
                 <dt>{label}</dt><dd>{relationText(a, b, factors[i])}</dd><dd>{signed(factors[i])}</dd>
@@ -64,22 +71,27 @@ function Explanation({ report }: { report: FortuneReport }) {
     </div>;
 }
 
-function Alignment({label, direction, hour}: {label: string; direction: number; hour: number}) {
+function Alignment({label, direction, hour, action}: {label: string; direction: number; hour: number; action?: ReactNode}) {
     return <div className="alignment">
         <span>{label}</span><b><Compass size={15}/>{directions[direction]}</b>
         <b><Clock3 size={15}/>{hourText(hour)}</b>
+        {action}
     </div>;
 }
 
-export default function Reading({report, pulls}: {report: FortuneReport; pulls: PullSimResult}) {
+type ReadingProps = {report: FortuneReport; pulls: PullSimResult; onRecommend?: () => void};
+
+export default function Reading({report, pulls, onRecommend}: ReadingProps) {
     const {uid, scene, verse, score, direction, hour, bestDirection, bestHour} = report;
     const nickname = readNickname(uid);
     const [open, setOpen] = useState(false);
     const area = scenes[scene];
     const recommended = direction === bestDirection && hour === bestHour;
+    // 摇签常落在低契合档。推荐组合确实更契合时，在签文旁直接给出换签入口。
+    const better = !recommended && (!report.explanation || report.affinity < report.explanation.bestAffinity);
     return <article className="reading" aria-labelledby="verse-title">
         <section className="score-sheet" aria-label="每日运势">
-            <span className="player">{nickname || '漂泊者'} · UID {uid}</span>
+            <span className="player">{nickname || '漂泊者'} · <span className="player-uid">UID {uid}</span></span>
             <div className={`score-sun ${scoreTone(score)}`}>
                 {dial}
                 <strong aria-label={`每日运势 ${score} 分`}>{score}</strong>
@@ -104,7 +116,10 @@ export default function Reading({report, pulls}: {report: FortuneReport; pulls: 
             </div>
             <div className="alignments">
                 <Alignment label={recommended ? '已取吉时吉方' : '本次'} direction={direction} hour={hour}/>
-                {!recommended && <Alignment label="推荐" direction={bestDirection} hour={bestHour}/>}
+                {!recommended && <Alignment label="推荐" direction={bestDirection} hour={bestHour}
+                    action={better && onRecommend && <button type="button" className="recommend-cast" onClick={onRecommend}>
+                        按推荐换签
+                    </button>}/>}
             </div>
             <ShareActions report={report} nickname={nickname} results={pulls.results}/>
         </section>
