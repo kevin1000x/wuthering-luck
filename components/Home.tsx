@@ -12,6 +12,12 @@ import { isValidUid, getLocalDateStr } from '@/lib/identity';
 import { currentHour, isScene, readNickname, scenes, setNickname } from '@/lib/scenes';
 import { reportUrl, saveRecentUid } from '@/lib/record';
 
+// 魔法链接回跳时，地址栏带着一次性凭证（PKCE 的 ?code= 或 implicit 的 #access_token=）。
+function authCallbackPending() {
+    return process.env.NEXT_PUBLIC_CLOUD_SYNC === 'true' &&
+        (new URLSearchParams(location.search).has('code') || new URLSearchParams(location.hash.slice(1)).has('access_token'));
+}
+
 function DayMark() {
     const [day, setDay] = useState('');
     useEffect(() => {
@@ -62,16 +68,26 @@ export default function Home({initialScene}: {initialScene: SceneId}) {
     const casting = animating || pending;
     const uidInput = useRef<HTMLInputElement>(null);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const signIn = useRef<Promise<unknown>>(undefined);
 
-    useEffect(() => () => clearTimeout(timer.current), []);
+    useEffect(() => () => {
+        clearTimeout(timer.current);
+        timer.current = undefined;
+    }, []);
+    useEffect(() => {
+        // 云收藏只挂在「最近查询」弹窗里，回跳凭证必须在到达时就交给 Supabase：客户端初始化会解析、保存并清掉它们。
+        // 若等用户打开弹窗，先求签跳到报告页，凭证就随地址一起丢了。
+        if (!authCallbackPending()) return;
+        signIn.current = import('@/lib/supabase')
+            .then(({ getSupabase, isSupabaseConfigured }) => isSupabaseConfigured ? getSupabase().auth.getSession() : null)
+            .catch(() => null);
+    }, []);
     useEffect(() => setScene(sceneAtPath(pathname, initialScene)), [pathname, initialScene]);
 
     function switchScene(next: SceneId) {
         // 只分享地点。使用 App Router 接管的原生 History API，保留输入和焦点，不增加后退步骤。
         // 若可选的云收藏登录回调仍待处理，避免覆盖其一次性参数。
-        const callback = process.env.NEXT_PUBLIC_CLOUD_SYNC === 'true' &&
-            (new URLSearchParams(location.search).has('code') || new URLSearchParams(location.hash.slice(1)).has('access_token'));
-        if (!callback) window.history.replaceState(null, '', next === 'jinzhou' ? '/' : '/scene/' + next);
+        if (!authCallbackPending()) window.history.replaceState(null, '', next === 'jinzhou' ? '/' : '/scene/' + next);
         setScene(next);
     }
 
@@ -87,12 +103,16 @@ export default function Home({initialScene}: {initialScene: SceneId}) {
         setAnimating(true);
         const url = reportUrl({ v: 2, scene, uid: target, date: getLocalDateStr(), direction, hour });
         router.prefetch('/report');
-        timer.current = setTimeout(() => {
+        const id = setTimeout(async () => {
+            // 回跳凭证保存完再离开首页；等待期间页面已卸载就作废。
+            await signIn.current;
+            if (timer.current !== id) return;
             saveRecentUid(target);
             if (nickname !== undefined) setNickname(target, nickname);
             startTransition(() => router.push(url));
             setAnimating(false);
         }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 820);
+        timer.current = id;
     }
 
     function editNickname(e: FormEvent<HTMLFormElement>) {
