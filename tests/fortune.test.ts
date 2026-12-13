@@ -4,10 +4,10 @@ import { SolarDay } from 'tyme4ts';
 import { POST } from '../app/api/fortune/route';
 import * as history from '../app/api/fortune/history/route';
 import { phases, relation } from '../lib/affinity';
-import { directions, directionPhases, hours, hourPhases, sceneElements } from '../lib/contract';
+import { directions, directionPhases, EARTH_DAYS, hours, hourPhases, sceneElements, WINDOW_DAYS } from '../lib/contract';
 import type { FortuneRequest, Phase, SceneId } from '../lib/contract';
 import { getFortuneReport, scoreLevel, seasonOf } from '../lib/fortune';
-import { scoreTone } from '../lib/scoreTone';
+import { scoreBands, scoreTone } from '../lib/scoreTone';
 import { verses } from '../lib/verses';
 
 const sample: FortuneRequest = { uid: '123456', date: '2024-02-04', scene: 'jinzhou', v: 2 };
@@ -68,7 +68,22 @@ test('四立前十八日为土旺用事，五种本命的全年时节修正均�
     }
 });
 
-test('运势色与等级一一对应，同一等级只有一种颜色', () => {
+test('每年恰有 72 个土旺日，日期范围两端也能生成报告', () => {
+    for (const year of [1900, 2024, 2100]) {
+        let earth = 0;
+        for (let day = SolarDay.fromYmd(year, 1, 1); day.getYear() === year; day = day.next(1)) {
+            if (seasonOf(day) === '土') earth++;
+        }
+        assert.equal(earth, 4 * EARTH_DAYS, String(year));
+    }
+    for (const date of ['1900-01-01', '2100-12-31']) {
+        const report = getFortuneReport({ ...sample, date });
+        assert.equal(report.days.length, WINDOW_DAYS, date);
+        assert.ok(Number.isInteger(report.score) && report.score >= 0 && report.score <= 100, date);
+    }
+});
+
+test('运势色与等级一一对应，分界固定，同一等级只有一种颜色', () => {
     const toneOf = new Map<string, string>();
     for (let score = 0; score <= 100; score++) {
         const level = scoreLevel(score);
@@ -80,6 +95,13 @@ test('运势色与等级一一对应，同一等级只有一种颜色', () => {
         大凶: 'text-ww-danger', 小凶: 'text-ww-danger', 平: 'text-ww-amber',
         小吉: 'text-ww-mint', 中吉: 'text-ww-mint', 大吉: 'text-ww-gold', 超吉: 'text-ww-gold',
     });
+    // 只验一一对应时，等级和颜色的分界一起平移也能通过，所以把分界写死。图例直接读 scoreBands。
+    const edges: [number, string][] = [
+        [0, '大凶'], [9, '大凶'], [10, '小凶'], [24, '小凶'], [25, '平'], [39, '平'], [40, '小吉'],
+        [59, '小吉'], [60, '中吉'], [74, '中吉'], [75, '大吉'], [89, '大吉'], [90, '超吉'], [100, '超吉'],
+    ];
+    for (const [score, level] of edges) assert.equal(scoreLevel(score), level, `${score} 分`);
+    assert.deepEqual(scoreBands.map(({ min, max }) => [min, max]), [[0, 24], [25, 39], [40, 74], [75, 100]]);
 });
 
 test('解签保留五项契合顺序，日分只在合计后取整并限制在 0–100 分', () => {

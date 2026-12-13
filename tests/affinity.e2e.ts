@@ -73,14 +73,19 @@ test('低契合的签可按推荐一键换签，日分与七十连不变，后�
     await page.goto('/report?uid=000123456&date=2026-12-11&scene=jinzhou&direction=3&hour=3&v=2');
     await page.locator('#verse-title').filter({ hasText: '留白待鹤' }).waitFor();
     const score = await page.locator('.score-sun strong').innerText();
-    const pulls = await page.locator('.score-sheet p').nth(1).innerText();
+    const pulls = async () => {
+        await page.getByRole('button', { name: '全部 70 抽' }).click();
+        return page.locator('.pull-draws li').evaluateAll(items => items.map(item => item.getAttribute('aria-label')));
+    };
+    const initial = await pulls();
+    assert.equal(initial.length, 70);
     await page.getByRole('button', { name: '按推荐换签' }).click();
     await page.locator('#verse-title').filter({ hasText: '天时地利' }).waitFor();
     const params = new URL(page.url()).searchParams;
     assert.equal(params.get('direction'), '0');
     assert.equal(params.get('hour'), '1');
     assert.equal(await page.locator('.score-sun strong').innerText(), score);
-    assert.equal(await page.locator('.score-sheet p').nth(1).innerText(), pulls);
+    assert.deepEqual(await pulls(), initial);
     assert.match(await page.locator('.alignment').first().innerText(), /已取吉时吉方/);
     assert.equal(await page.getByRole('button', { name: '按推荐换签' }).count(), 0);
     await page.goBack();
