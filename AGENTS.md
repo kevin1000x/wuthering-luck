@@ -65,6 +65,6 @@ tests/                      *.test.ts 单元测试，*.e2e.ts 浏览器测试（
 
 ## 参考
 
-- `README.md`：玩法规则、接口说明、隐私说明、文化与素材出处。
+- `README.md`：面向玩家的介绍、玩法、隐私说明、文化与素材出处。`docs/DEVELOPMENT.md`：计算规则、交互细节、接口、验证与部署。
 - `docs/WutherLuck-Handoff.md`、`docs/WutherLuck-Review-Prompt.md`：V2 合并前的审查交接，固定比较 `6b563d6` 与 `8c7a2fd`，属于历史记录。
 - 后续方向：真机验证 iOS Safari、Android 分享面板和读屏器；英文界面；补充玄方城、拉古那的子地点签文；评估升级 Next 16。
