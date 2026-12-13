@@ -45,7 +45,7 @@ npm ci
 npm run dev
 ```
 
-本地访问 http://localhost:3000 。无需环境变量或数据库。停止开发服务器后进行完整验证。
+本地访问 http://localhost:3000 。无需环境变量或数据库。部署到自有域名时，可在构建前把 `NEXT_PUBLIC_SITE_URL` 设为站点地址（如 `https://example.com`），分享预览图会使用该域名；部署在 Vercel 上可以不设。停止开发服务器后进行完整验证。
 
 ```sh
 npm run lint

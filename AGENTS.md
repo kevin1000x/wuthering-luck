@@ -18,16 +18,17 @@ npm run test:e2e   # 浏览器测试：tsx --test tests/*.e2e.ts（Playwright）
 
 - e2e 需要先 `npm run build && npm start`。没装 Playwright 自带的 Chromium 时，用 `CHROMIUM_PATH` 指向本机 Chrome/Chromium；服务不在 3000 端口时设 `WL_ORIGIN`。
 - 改完代码的完整验证是 lint、typecheck、test、build、e2e 五项；构建通过不代表 e2e 通过。
+- 环境变量都可选，都在构建时读取，改了要重新构建。`NEXT_PUBLIC_SITE_URL` 是分享图等绝对地址的域名，未设置时依次用 Vercel 生产域名（`VERCEL_PROJECT_PRODUCTION_URL`）和 wuthering-luck.vercel.app，预览部署由 Next 自动换成预览域名；`NEXT_PUBLIC_CLOUD_SYNC` 与 `NEXT_PUBLIC_SUPABASE_*` 控制旧版云收藏（见「架构」）。
 
 ## 关键契约（改动前必读）
 
-1. **七十连必须与 V1 生产基线 `6b563d6` 逐抽一致。** `lib/dailyLuck.ts` 的 `getDailyBase` 依次从种子流取日分原值、幸运属性、抽卡种子这三项，顺序不能动；`SeededRNG`、`SeededGachaSimulator`、概率与保底常量、三张卡池的键顺序也不能动。`tests/fortune-pulls.test.ts` 冻结了 6 组共 420 抽的摘要，失败就说明改坏了。角色名由独立的辅助随机流分配：改卡池只会改名字、不会改出货序列，但仍会让快照失败，必须是有意为之。
-2. **签号与推演的确定性。** `lib/verses.ts` 每地 24 支签，按「天时地利、顺势而行、静候潮生」各 8 支排列，数组下标就是签号，已分享的链接依赖这个顺序，只能在末尾追加。`affinityTable` 的下标是方位 × 12 + 时辰，自动摇签和并列推荐都依赖这个顺序。`lib/fortune.ts` 里的散列键（`v2:phase:`、`v2:<uid>:<date>:<scene>:best|auto|verse:…`）改一个字就会改变所有玩家的签。
+1. **七十连必须与 V1 生产基线 `6b563d6` 逐抽一致。** `lib/dailyLuck.ts` 的 `getDailyBase` 依次从种子流取日分原值、幸运属性、抽卡种子这三项，顺序不能动；`SeededRNG`、`SeededGachaSimulator`、概率与保底常量、三张卡池的键顺序也不能动。`tests/fortune-pulls.test.ts` 冻结了 6 组共 420 抽的摘要，失败就说明改坏了。角色名由独立的辅助随机流分配：改卡池只会改名字、不会改出货序列，但仍会让快照失败，必须是有意为之。快照连同两处原版遗留一起冻结：四星和五星的 `pullNumber` 恒为 0（先清零保底再赋值，界面不读这个字段），常驻五星池里有限定角色相里要。要修正须先确认，并同步更新快照。
+2. **签号与推演的确定性。** `lib/verses.ts` 每地固定 24 支签，按「天时地利、顺势而行、静候潮生」各 8 支排列，数组下标就是签号，已分享的链接依赖这个顺序。抽签下标是 `档位 × 8 + 散列 % 8`，只会落在 0–23：不能重排，末尾追加的签也永远抽不到，扩充签库需要另定带版本号的抽签规则。`affinityTable` 的下标是方位 × 12 + 时辰，自动摇签和并列推荐都依赖这个顺序。`lib/fortune.ts` 里的散列键（`v2:phase:`、`v2:<uid>:<date>:<scene>:best|auto|verse:…`）改一个字就会改变所有玩家的签。
 3. **日分规则。** 日分 = 15 + 0.7 × 原值 + 5 × 日干对本命 + 3 × 时节对本命，四舍五入后限制在 0–100。时节按四立交节日换季，四立前十八日为土旺用事、时节属土，这样五种本命的全年修正均值都接近 0。换场景、方位、时辰、好友都不改变日分、幸运属性和七十连，只改变签文、契合与仪式。
 4. **日期只认客户端的当地公历日。** 前端统一用 `lib/identity.ts` 的 `getLocalDateStr()`，不要用 `toISOString()` 取日期（那是 UTC）。服务端只拿请求里的 `date` 推算干支和节气，从不使用服务器时钟。子时是 23:00–01:00，但日分在当地零点更新。日期范围是 1900–2100 年（`validFortuneDate`）。
 5. **隐私边界。** 个人链接只带本人 UID；只有用户主动复制对比链接时才带好友 UID。文字战绩和 PNG 签笺不写 UID，只显示昵称。昵称存在 sessionStorage（`wl:name:<uid>`，最多 20 字），最近 6 个 UID 存在 localStorage（`ww-luck-recent-uids`）。`POST /api/fortune` 是无状态计算，返回 `Cache-Control: private, no-store`，不记日志、不落库；`/api/fortune/history` 固定返回 404。
 6. **链接兼容。** `next.config.js` 把 V1 的 `/?uid=…` 重定向到 `/report`，把 `/?scene=…` 改写到 `/scene/<场景键>`。`lib/readingLink.ts` 对坏链接不发请求、不猜意图：只有单项错误时给出修复按钮，并保留其余有效参数。新增场景时同步改 `lib/contract.ts` 的 `sceneElements`、`lib/scenes.ts`、`lib/verses.ts`、`public/scenes/` 的三种尺寸，以及 `next.config.js` 里的场景键正则。
-7. **安全响应头。** `next.config.js` 对所有路径下发 CSP 和 `X-Frame-Options: DENY` 等安全头：脚本、样式、字体和连接只允许同源，图片额外放行 html2canvas 要用的 `data:` 和 `blob:`，开启云收藏时自动放行 Supabase 域名。因为静态页无法使用 nonce，脚本只能用 `'unsafe-inline'`，不要删。新增任何外部资源（字体、统计、图床、接口、Vercel 预览工具栏）都必须同步放行，否则会被浏览器静默拦截。响应头在构建时就固定了，改相关环境变量后要重新构建。
+7. **安全响应头。** `next.config.js` 对所有路径下发 CSP 和 `X-Frame-Options: DENY` 等安全头，外部来源默认一律不放行：脚本和样式只允许同源与内联，图片和字体另放行 `data:`，图片还放行签笺预览用的 `blob:`，连接只允许同源。开启云收藏时自动放行 Supabase 域名；Vercel 预览构建（`VERCEL_ENV=preview`）自动放行工具栏与评论所需的 vercel.live 等来源，生产环境不放行。静态页无法使用 nonce，脚本只能靠 `'unsafe-inline'`，不要删。新增任何外部资源（字体、统计、图床、接口）都必须同步放行，否则会被浏览器静默拦截。响应头在构建时就固定了，改相关环境变量后要重新构建。
 
 ## 架构
 
@@ -57,7 +58,7 @@ tests/                      *.test.ts 单元测试，*.e2e.ts 浏览器测试（
 - 文档、UI 文案和代码注释以简体中文为主。文案克制、不用 emoji，必须写明非官方、仅供娱乐，不能暗示问签能预测或改变游戏的实际概率。
 - 视觉：深色国风，背景是场景插画，金色以细线出现（罗盘、分隔线、边框），不做大面积金色。改配色或布局前先读 `.impeccable.md`。样式按区域放在 `app/globals.css`（令牌与首页）、`app/report.css`、`components/details.css`、`components/share.css`；Tailwind 主要用于 `ww-*` 语义色。`hud-panel` 等 V1 的 HUD 类只剩旧版 CloudSync 在用，不要扩散。
 - 运势色只用 `ww-danger`（0–24，凶）、`ww-amber`（25–39，平）、`ww-mint`（40–74，小吉与中吉）、`ww-gold`（75–100，大吉与超吉）四档，边界与 `lib/fortune.ts` 的等级一致；唯一来源是 `lib/scoreTone.ts`。
-- 二进制素材必须先压缩再入库。场景图每地三种 WebP 尺寸，体积参考：横屏约 200KB、竖屏约 100KB、缩略图约 6KB。分享预览图是 `app/opengraph-image.jpg`（首页 1200×630 截图），换了今州场景图或首页版式后，先 `npm start`，再运行 `npx tsx scripts/og-image.ts` 重新生成。
+- 二进制素材必须先压缩再入库。场景图每地三种 WebP 尺寸，体积参考：横屏约 200KB、竖屏约 100KB、缩略图约 6KB。分享预览图是 `app/opengraph-image.jpg`（首页 1200×630 截图），换了今州场景图或首页版式后，先 `npm run build && npm start`，再运行 `npx tsx scripts/og-image.ts` 重新生成。
 - 角色立绘只加载 `lib/portraits.ts` 里登记过来源和授权的文件，未登记的显示角色首字印章；流程见 `public/characters/README.txt`。
 - 不往生产代码里加 `console.*`；`.next/` 等构建产物不入库。
 
