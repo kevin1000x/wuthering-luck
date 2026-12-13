@@ -161,6 +161,14 @@ footer i { display: inline-block; height: 3px; width: 3px; margin: 3px 6px; back
 html:has(dialog[open]) { overflow: hidden; }
 .wl-modal { margin: auto; padding: 0; width: min(94vw, 490px); max-height: 88svh; color: #fff9eb; border-radius: 6px; border: 1px solid var(--gold-hair); background: #0a1b2c; }
 .wl-modal::backdrop { background: #010a14a8; backdrop-filter: blur(6px); }
+/* 没有 <dialog> 的旧浏览器：整个元素充当遮罩，签纸居中，点遮罩关闭。只写这些浏览器认识的属性。 */
+.wl-modal[data-fallback] {
+  display: block; position: fixed; top: 0; left: 0; z-index: 100; width: 100%; height: 100%; max-height: none;
+  margin: 0; overflow: auto; border: 0; border-radius: 0; background: #010a14d9;
+}
+.wl-modal[data-fallback] .modal-sheet {
+  width: 94%; max-width: 490px; margin: 6vh auto; border: 1px solid var(--gold-hair); border-radius: 6px; background: #0a1b2c;
+}
 .modal-sheet { padding: 22px 26px 28px; }
 .modal-heading, .recent-item { display: flex; align-items: center; justify-content: space-between; }
 .modal-heading h2 { font: 600 23px var(--serif); letter-spacing: .1em; color: var(--gold); }

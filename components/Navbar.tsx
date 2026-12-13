@@ -14,13 +14,28 @@ export function Modal({ title, onClose, children }: {title: string; onClose: () 
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
         const dialog = ref.current!;
-        // iOS Safari 15.4 以前没有 showModal。退化为直接显示，仍可用关闭按钮或 Esc 关闭。
-        if (typeof dialog.showModal === 'function') {
+        const active = document.activeElement;
+        const opener = active instanceof HTMLElement && active !== document.body ? active : null;
+        // iOS Safari 15.3、Firefox 97 及更早没有 <dialog>：改为全屏浮层（见 globals.css 的 data-fallback），
+        // 并把焦点移进浮层，Esc 才能关闭；点遮罩关闭沿用下方的 onClick。
+        const native = typeof dialog.showModal === 'function';
+        if (native) {
             dialog.showModal();
-            return () => dialog.close();
+        } else {
+            dialog.setAttribute('open', '');
+            dialog.setAttribute('role', 'dialog');
+            dialog.setAttribute('aria-modal', 'true');
+            dialog.dataset.fallback = '';
+            dialog.tabIndex = -1;
+            dialog.focus();
         }
-        dialog.setAttribute('open', '');
-        return () => dialog.removeAttribute('open');
+        return () => {
+            if (native) dialog.close();
+            else dialog.removeAttribute('open');
+            // 弹窗卸载后焦点会落到 body，交还给打开它的按钮；别处已接管焦点或按钮已不在页面上时不动。
+            const current = document.activeElement;
+            if (opener?.isConnected && (!current || current === document.body)) opener.focus();
+        };
     }, []);
     return <dialog className="wl-modal" aria-label={title} ref={ref}
         onCancel={onClose} onClick={event => {if (event.target === ref.current) onClose();}}
