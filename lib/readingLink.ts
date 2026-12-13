@@ -1,5 +1,5 @@
 import { directions, hours, validFortuneDate, validIndex, type FortuneRequest } from './contract';
-import { getLocalDateStr, isValidUid } from './identity';
+import { getLocalDateStr, isValidFriend, isValidUid } from './identity';
 import { reportUrl } from './record';
 import { isScene } from './scenes';
 
@@ -30,7 +30,7 @@ export function parseLink(params: URLSearchParams): FortuneRequest | InvalidLink
     };
     const direction = numeric('direction');
     const hour = numeric('hour');
-    const badFriend = compare !== undefined && (!isValidUid(compare) || compare === uid);
+    const badFriend = compare !== undefined && !isValidFriend(uid, compare);
     const badDate = !validFortuneDate(date);
     const badDirection = !validIndex(direction, directions.length);
     const badHour = !validIndex(hour, hours.length);

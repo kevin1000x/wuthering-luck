@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Clock3, Compass, MapPin, ScrollText } from 'lucide-react';
-import { directions, directionPhases, hours, hourPhases, sceneElements, type FortuneReport, type Phase } from '@/lib/contract';
+import { directions, directionPhases, EARTH_DAYS, hours, hourPhases, sceneElements, type FortuneReport, type Phase } from '@/lib/contract';
 import type { PullSimResult } from '@/lib/dailyLuck';
 import { hourText, readNickname, scenes } from '@/lib/scenes';
 import { scoreTone } from '@/lib/scoreTone';
@@ -26,7 +26,7 @@ const dial = <svg className="score-dial" aria-hidden="true" viewBox="-120 -120 2
 
 const signed = (n: number) => n > 0 ? '+' + n : String(n);
 
-// 土旺用事的十八天只会落在四立之前的两个节气里。
+// 土旺用事的日子只会落在四立之前的两个节气里。
 const upcomingStart: Record<string, string> = {
     小寒: '立春', 大寒: '立春', 清明: '立夏', 谷雨: '立夏', 小暑: '立秋', 大暑: '立秋', 寒露: '立冬', 霜降: '立冬',
 };
@@ -51,7 +51,7 @@ function Explanation({ report }: { report: FortuneReport }) {
     return <div className="guide explanation">
         <h3>签日运势 · {report.score} 分</h3>
         <p>你的本命属{phase}。{report.ganzhi}日，日干属{stem}，{season === '土'
-            ? `时值${upcomingStart[report.term] ?? '四立'}前十八日，土旺用事，时节属土`
+            ? `时值${upcomingStart[report.term] ?? '四立'}前 ${EARTH_DAYS} 日，土旺用事，时节属土`
             : `${report.term}所在的时节属${season}`}。</p>
         <dl className="basis">
             <div><dt>基础分</dt><dd>{base}</dd></div>
@@ -87,8 +87,8 @@ export default function Reading({report, pulls, onRecommend}: ReadingProps) {
     const [open, setOpen] = useState(false);
     const area = scenes[scene];
     const recommended = direction === bestDirection && hour === bestHour;
-    // 摇签常落在低契合档。推荐组合确实更契合时，在签文旁直接给出换签入口。
-    const better = !recommended && (!report.explanation || report.affinity < report.explanation.bestAffinity);
+    // 摇签常落在低契合档。推荐组合确实更契合时，在签文旁直接给出换签入口；旧响应没有明细、无从比较时不显示。
+    const canImprove = !recommended && !!report.explanation && report.affinity < report.explanation.bestAffinity;
     return <article className="reading" aria-labelledby="verse-title">
         <section className="score-sheet" aria-label="每日运势">
             <span className="player">{nickname || '漂泊者'} · <span className="player-uid">UID {uid}</span></span>
@@ -117,7 +117,7 @@ export default function Reading({report, pulls, onRecommend}: ReadingProps) {
             <div className="alignments">
                 <Alignment label={recommended ? '已取吉时吉方' : '本次'} direction={direction} hour={hour}/>
                 {!recommended && <Alignment label="推荐" direction={bestDirection} hour={bestHour}
-                    action={better && onRecommend && <button type="button" className="recommend-cast" onClick={onRecommend}>
+                    action={canImprove && onRecommend && <button type="button" className="recommend-cast" onClick={onRecommend}>
                         按推荐换签
                     </button>}/>}
             </div>

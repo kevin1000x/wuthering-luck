@@ -101,6 +101,11 @@ function Sections() {
 type Navigate = (input: FortuneRequest, origin: Destination) => void;
 type PanelProps = {report: FortuneReport; current: FortuneRequest; navigate: Navigate};
 
+/** 换到推荐组合：方位与时辰取此地最优，场景、日期和好友不变。 */
+function recommendedInput(report: FortuneReport, current: FortuneRequest): FortuneRequest {
+    return {...current, direction: report.bestDirection, hour: report.bestHour};
+}
+
 function Recast({report, current, navigate}: PanelProps) {
     const {scene} = report;
     const [direction, setDirection] = useState<number | undefined>(report.direction);
@@ -120,9 +125,8 @@ function Recast({report, current, navigate}: PanelProps) {
             <Choices direction={direction} hour={hour} onDirection={setDirection} onHour={setHour}/>
             <button className="small-action" onClick={() => navigate({...current, direction, hour}, 'recast')}
                 disabled={direction === current.direction && hour === current.hour}>换签 <RefreshCw size={14}/></button>
-            {!best && <button className="small-action optimal-button" onClick={() => navigate({
-                ...current, direction: report.bestDirection, hour: report.bestHour,
-            }, 'recast')}>取推荐方位与吉时</button>}
+            {!best && <button className="small-action optimal-button"
+                onClick={() => navigate(recommendedInput(report, current), 'recast')}>取推荐方位与吉时</button>}
         </div>
         {report.explanation && <HourTable report={report} direction={direction} hour={hour} onHour={setHour}/>}
         <p className="hint">点选其他场景直接换签。换选只影响契合与签文，日分和七十连保持不变。</p>
@@ -196,9 +200,7 @@ function Sheet({report, navigate, selectedDate}: {
             <ReturnToday current={current} navigate={navigate}/>
             <span>{date}　{report.ganzhi}日 · {report.term}</span>
         </div>
-        <Reading report={report} pulls={pulls} onRecommend={() => navigate({
-            ...current, direction: report.bestDirection, hour: report.bestHour,
-        }, 'reading')}/>
+        <Reading report={report} pulls={pulls} onRecommend={() => navigate(recommendedInput(report, current), 'reading')}/>
         <Sections/>
         {comparison && <Comparison {...props}/>}
         <Recast {...props}/>

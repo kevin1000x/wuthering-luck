@@ -36,6 +36,9 @@ export interface FortuneRequest {
     v: 2;
 }
 
+/** 四立之前土旺用事的天数，取《素问·太阴阳明论》「各十八日寄治」。服务端判定时节和解签文案共用。 */
+export const EARTH_DAYS = 18;
+
 // 近三十日含签日。趋势图复用历史最后三天，向后再推四天。
 export const HISTORY_DAYS = 30;
 export const REPORT_INDEX = HISTORY_DAYS - 1;

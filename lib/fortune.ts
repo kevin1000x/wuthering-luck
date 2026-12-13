@@ -1,12 +1,12 @@
 import { SolarDay } from 'tyme4ts';
 import { affinityLabels, affinityTable, phases, relation } from './affinity';
-import { directions, hours, sceneElements, REPORT_INDEX, WINDOW_DAYS, validFortuneDate, validIndex } from './contract';
+import { directions, EARTH_DAYS, hours, sceneElements, REPORT_INDEX, WINDOW_DAYS, validFortuneDate, validIndex } from './contract';
 import type { DayScore, FortuneReport, FortuneRequest, Phase } from './contract';
 import { getDailyBase, hashToSeed, isValidUid } from './dailyLuck';
+import { isValidFriend } from './identity';
 import { verses } from './verses';
 
 const seasonPhases: Phase[] = ['木', '火', '金', '水'];
-const EARTH_DAYS = 18;
 
 function parseDay(date: string): SolarDay {
     const [year, month, day] = date.split('-').map(Number);
@@ -17,7 +17,7 @@ export function isFortuneRequest(body: unknown): body is FortuneRequest {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
     const { uid, compare, date, scene, direction, hour, v } = body as Record<string, unknown>;
     if (v !== 2 || typeof uid !== 'string' || !isValidUid(uid)) return false;
-    if (compare !== undefined && (typeof compare !== 'string' || !isValidUid(compare) || compare === uid)) return false;
+    if (compare !== undefined && (typeof compare !== 'string' || !isValidFriend(uid, compare))) return false;
     if (typeof scene !== 'string' || !Object.prototype.hasOwnProperty.call(sceneElements, scene)) return false;
     if (!validIndex(direction, directions.length) || !validIndex(hour, hours.length)) return false;
     return validFortuneDate(date);
