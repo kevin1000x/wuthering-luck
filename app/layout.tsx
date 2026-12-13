@@ -4,9 +4,25 @@ import './globals.css';
 const title = '听潮问签 · 鸣潮每日运势 | WutherLuck';
 const description = '游历今州、玄方城、星炬学院、拉古那与七丘，定方位、择时辰，求一支今日签。非官方鸣潮同人娱乐工具。';
 
+/**
+ * 分享图等绝对地址用的域名，构建时确定。Vercel 预览构建里 Next 会把 opengraph-image 自动换成预览域名，
+ * 这里只决定生产和自托管：先看 NEXT_PUBLIC_SITE_URL，再看 Vercel 的生产域名，最后用默认域名。
+ */
+function siteUrl() {
+    const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+    if (configured) {
+        try {
+            return new URL(configured);
+        } catch {
+            throw new Error(`NEXT_PUBLIC_SITE_URL 需要是含 https:// 的完整网址，当前为「${configured}」`);
+        }
+    }
+    const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    return new URL(production ? `https://${production}` : 'https://wuthering-luck.vercel.app');
+}
+
 export const metadata: Metadata = {
-    // 用 || 让留空的 NEXT_PUBLIC_SITE_URL 也回落默认域名；new URL('') 会让构建失败。
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://wuthering-luck.vercel.app'),
+    metadataBase: siteUrl(),
     title,
     description,
     referrer: 'no-referrer',
