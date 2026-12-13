@@ -22,9 +22,9 @@ npm run test:e2e   # 浏览器测试：tsx --test tests/*.e2e.ts（Playwright）
 
 ## 关键契约（改动前必读）
 
-1. **七十连必须与 V1 生产基线 `6b563d6` 逐抽一致。** `lib/dailyLuck.ts` 的 `getDailyBase` 依次从种子流取日分原值、幸运属性、抽卡种子这三项，顺序不能动；`SeededRNG`、`SeededGachaSimulator`、概率与保底常量、三张卡池的键顺序也不能动。`tests/fortune-pulls.test.ts` 冻结了 6 组共 420 抽的摘要，失败就说明改坏了。角色名由独立的辅助随机流分配：改卡池只会改名字、不会改出货序列，但仍会让快照失败，必须是有意为之。快照连同两处原版遗留一起冻结：四星和五星的 `pullNumber` 恒为 0（先清零保底再赋值，界面不读这个字段），常驻五星池里有限定角色相里要。要修正须先确认，并同步更新快照。
+1. **七十连必须与 V1 生产基线 `6b563d6` 逐抽一致。** `lib/dailyLuck.ts` 的 `getDailyBase` 依次从种子流取日分原值、幸运属性、抽卡种子这三项，顺序不能动（V2 日分已不用原值，但仍须照常取出）；`SeededRNG`、`SeededGachaSimulator`、概率与保底常量、三张卡池的键顺序也不能动。`tests/fortune-pulls.test.ts` 冻结了 6 组共 420 抽的摘要，失败就说明改坏了。角色名由独立的辅助随机流分配：改卡池只会改名字、不会改出货序列，但仍会让快照失败，必须是有意为之。快照连同两处原版遗留一起冻结：四星和五星的 `pullNumber` 恒为 0（先清零保底再赋值，界面不读这个字段），常驻五星池里有限定角色相里要。要修正须先确认，并同步更新快照。
 2. **签号与推演的确定性。** `lib/verses.ts` 每地固定 24 支签，按「天时地利、顺势而行、静候潮生」各 8 支排列，数组下标就是签号，已分享的链接依赖这个顺序。抽签下标是 `档位 × 8 + 散列 % 8`，只会落在 0–23：不能重排，末尾追加的签也永远抽不到，扩充签库需要另定带版本号的抽签规则。`affinityTable` 的下标是方位 × 12 + 时辰，自动摇签和并列推荐都依赖这个顺序。`lib/fortune.ts` 里的散列键（`v2:phase:`、`v2:<uid>:<date>:<scene>:best|auto|verse:…`）改一个字就会改变所有玩家的签。
-3. **日分规则。** 日分 = 15 + 0.7 × 原值 + 5 × 日干对本命 + 3 × 时节对本命，四舍五入后限制在 0–100。时节按四立交节日换季，四立前十八日为土旺用事、时节属土，这样五种本命的全年修正均值都接近 0。换场景、方位、时辰、好友都不改变日分、幸运属性和七十连，只改变签文、契合与仪式。
+3. **日分规则。** 日分 = 15 + 0.7 × 七十连手气分位 + 5 × 日干对本命 + 3 × 时节对本命，四舍五入后限制在 0–100。手气分位由 `lib/pullLuck.ts` 把当天七十连按「出金数 → UP 五星数 → 首金早晚 → 四星数 → UP 四星数」编成排序键，再查 `lib/pullLuckTable.ts` 得到，0–100 近似均匀，所以等级比例与改前基本相同，而日分与七十连同向：三金以上至少 68 分，没出金至多 42 分。分位表由 `npx tsx scripts/pull-luck-table.ts` 抽样 100 万个签日生成，改了排序键就必须重新生成，单测会核对边界。时节按四立交节日换季，四立前十八日为土旺用事、时节属土，这样五种本命的全年修正均值都接近 0。换场景、方位、时辰、好友都不改变日分、幸运属性和七十连，只改变签文、契合与仪式。
 4. **日期只认客户端的当地公历日。** 前端统一用 `lib/identity.ts` 的 `getLocalDateStr()`，不要用 `toISOString()` 取日期（那是 UTC）。服务端只拿请求里的 `date` 推算干支和节气，从不使用服务器时钟。子时是 23:00–01:00，但日分在当地零点更新。日期范围是 1900–2100 年（`validFortuneDate`）。
 5. **隐私边界。** 个人链接只带本人 UID；只有用户主动复制对比链接时才带好友 UID。文字战绩和 PNG 签笺不写 UID，只显示昵称。昵称存在 sessionStorage（`wl:name:<uid>`，最多 20 字），最近 6 个 UID 存在 localStorage（`ww-luck-recent-uids`）。`POST /api/fortune` 是无状态计算，返回 `Cache-Control: private, no-store`，不记日志、不落库；`/api/fortune/history` 固定返回 404。
 6. **链接兼容。** `next.config.js` 把 V1 的 `/?uid=…` 重定向到 `/report`，把 `/?scene=…` 改写到 `/scene/<场景键>`。`lib/readingLink.ts` 对坏链接不发请求、不猜意图：只有单项错误时给出修复按钮，并保留其余有效参数。新增场景时同步改 `lib/contract.ts` 的 `sceneElements`、`lib/scenes.ts`、`lib/verses.ts`、`public/scenes/` 的六个图片文件（见「约定」），以及 `next.config.js` 里的场景键正则。
@@ -41,6 +41,7 @@ lib/contract.ts             请求与响应类型、方位和时辰常量、日�
 lib/fortune.ts              服务端计算：本命、日分、30+4 日窗口、契合择优、抽签
 lib/affinity.ts             五行生克与 96 种组合的契合表（前端预览和服务端共用）
 lib/dailyLuck.ts            种子哈希、LCG、保底抽卡模拟器、卡池
+lib/pullLuck.ts             七十连手气：统计、排序键、查分位（日分基础项）；分位表 lib/pullLuckTable.ts 由脚本生成，勿手改
 lib/readingLink.ts          分享链接的解析与修复；lib/record.ts：链接生成、最近 UID
 lib/scenes.ts               五地名称、主色、时辰工具、会话昵称
 lib/verses.ts               120 支签；lib/scoreTone.ts：四档运势色

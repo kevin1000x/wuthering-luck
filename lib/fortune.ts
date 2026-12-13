@@ -4,6 +4,7 @@ import { directions, EARTH_DAYS, hours, sceneElements, REPORT_INDEX, WINDOW_DAYS
 import type { DayScore, FortuneReport, FortuneRequest, Phase } from './contract';
 import { getDailyBase, hashToSeed, isValidUid } from './dailyLuck';
 import { isValidFriend } from './identity';
+import { dailyPullLuck } from './pullLuck';
 import { verses } from './verses';
 
 const seasonPhases: Phase[] = ['木', '火', '金', '水'];
@@ -58,14 +59,16 @@ function calendar(day: SolarDay) {
     };
 }
 
+/** 基础项取当天模拟七十连的手气分位，出金越多、越早、越少歪，日分越高；五行只做加减修正。 */
 function dailyScore(uid: string, personal: Phase, day: ReturnType<typeof calendar>) {
-    const { luckScore, luckyElement } = getDailyBase(uid, day.date);
+    const { luckyElement } = getDailyBase(uid, day.date);
+    const pulls = dailyPullLuck(uid, day.date);
     // 先按十分计，避免 0.7 倍基础值遇到半分舍入误差。
-    const base = (150 + 7 * luckScore) / 10;
+    const base = (150 + 7 * pulls.percentile) / 10;
     const stemBonus = 5 * relation(day.stem, personal);
     const seasonBonus = 3 * relation(day.season, personal);
     const score = Math.max(0, Math.min(100, Math.round(base + stemBonus + seasonBonus)));
-    return { score, luckyElement, base, stemBonus, seasonBonus };
+    return { score, luckyElement, pulls, base, stemBonus, seasonBonus };
 }
 
 export function scoreLevel(score: number) {

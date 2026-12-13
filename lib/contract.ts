@@ -52,6 +52,15 @@ export interface DayScore {
     term?: string; // 仅交节当日标注
 }
 
+/** 当天模拟七十连的手气摘要，日分基础项由 percentile 折算。 */
+export interface PullLuck {
+    five: number; // 五星数
+    fiveUp: number; // 其中 UP 五星数
+    firstFive: number | null; // 首个五星在第几抽，没出金为 null
+    four: number; // 四星数
+    percentile: number; // 手气分位 0–100：胜过多少比例的签日
+}
+
 export interface FortuneReport extends Required<Omit<FortuneRequest, 'compare'>> {
     score: number;
     level: string;
@@ -66,7 +75,8 @@ export interface FortuneReport extends Required<Omit<FortuneRequest, 'compare'>>
     explanation: {
         stem: Phase;
         season: Phase;
-        base: number; // 原始日分折算后的基础项，精确到 0.1 分
+        pulls: PullLuck;
+        base: number; // 15 + 0.7 × 七十连手气分位，精确到 0.1 分
         stemBonus: number;
         seasonBonus: number;
         factors: [number, number, number, number, number]; // 向对人、时对人、向对景、时对景、时对日干

@@ -265,7 +265,10 @@ export function getDailySeed(userId: string, date?: string): number {
     return hashToSeed(combined);
 }
 
-/** 原始随机流前三项的顺序决定历史七十连，任何签文或择时均不得插入。 */
+/**
+ * 原始随机流前三项的顺序决定历史七十连，任何签文或择时均不得插入。
+ * luckScore 是 V1 的日分原值，V2 日分改由七十连手气折算（lib/pullLuck），这里仍须照常取出以保持顺序。
+ */
 export function getDailyBase(userId: string, date: string) {
     const seed = getDailySeed(userId, date);
     const rng = new SeededRNG(seed);

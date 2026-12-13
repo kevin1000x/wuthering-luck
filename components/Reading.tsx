@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Clock3, Compass, MapPin, ScrollText } from 'lucide-react';
-import { directions, directionPhases, EARTH_DAYS, hours, hourPhases, sceneElements, type FortuneReport, type Phase } from '@/lib/contract';
+import { directions, directionPhases, EARTH_DAYS, hours, hourPhases, sceneElements, type FortuneReport, type Phase, type PullLuck } from '@/lib/contract';
 import type { PullSimResult } from '@/lib/dailyLuck';
 import { hourText, readNickname, scenes } from '@/lib/scenes';
 import { scoreTone } from '@/lib/scoreTone';
@@ -38,9 +38,14 @@ function relationText(a: Phase, b: Phase, value: number) {
     return value === -1 ? b + '克' + a : a + '克' + b;
 }
 
+function pullsText({ five, fiveUp, firstFive, four, percentile }: PullLuck) {
+    const gold = five ? `${five} 金（${fiveUp ? `${fiveUp} 个 UP` : '歪'}），首金在第 ${firstFive} 抽` : '没有出金';
+    return `基础分看当天的模拟七十连：${gold}，${four} 个四星，手气胜过 ${percentile}% 的签日，折算为 15 + 0.7 × ${percentile}。`;
+}
+
 function Explanation({ report }: { report: FortuneReport }) {
     const { phase, direction, hour, scene, explanation, affinity } = report;
-    const { stem, season, base, stemBonus, seasonBonus, factors, bestAffinity } = explanation;
+    const { stem, season, pulls, base, stemBonus, seasonBonus, factors, bestAffinity } = explanation;
     const d = directionPhases[direction];
     const h = hourPhases[hour];
     const place = sceneElements[scene];
@@ -58,6 +63,7 @@ function Explanation({ report }: { report: FortuneReport }) {
             <div><dt>日干修正</dt><dd>{signed(stemBonus)}</dd></div>
             <div><dt>时节修正</dt><dd>{signed(seasonBonus)}</dd></div>
         </dl>
+        {pulls && <p>{pullsText(pulls)}</p>}
         <p>三项相加后四舍五入，分数限定在 0 到 100。同一 UID 当天的分数固定。</p>
         <h3>本次契合 · {signed(affinity)}</h3>
         <p>{directions[direction]}属{d}，{hours[hour]}时属{h}，{scenes[scene].name}属{place}。每行以本命、场景或日干为「我」，生我 +2，同我 +1，我生 0，我克 −1，克我 −2。</p>
