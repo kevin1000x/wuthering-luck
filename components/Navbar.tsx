@@ -71,7 +71,7 @@ export default function Navbar({ scene, onRecent, busy = false }: {scene: SceneI
     const close = () => setModal(undefined);
     return (
         <header className="topbar">
-            <Link href="/" aria-label="听潮问签首页"><Brand /></Link>
+            <Link href="/" aria-label="WutherLuck 听潮问签首页"><Brand /></Link>
             <nav aria-label="问签工具">
                 <button disabled={busy} onClick={() => {
                     setRecent(loadRecentUids());

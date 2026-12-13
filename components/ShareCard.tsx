@@ -73,8 +73,11 @@ const printScale = 2;
 
 async function decodeLandscape(card: HTMLElement, scene: FortuneReport['scene']) {
     const visible = card.closest('.experience')?.querySelector<HTMLImageElement>('.scenic-bg img');
-    const wide = new URL(`/scenes/${scene}.webp`, window.location.href).href;
-    const image = visible?.currentSrc === wide && visible.naturalWidth ? visible : new Image();
+    const base = new URL(`/scenes/${scene}`, window.location.href).href;
+    const wide = base + '.webp';
+    // 页面上的横图可能是 AVIF 或 WebP，任一已解码都直接复用
+    const shown = visible && [wide, base + '.avif'].includes(visible.currentSrc) && visible.naturalWidth;
+    const image = shown ? visible : new Image();
     if (image !== visible) image.src = wide;
 
     let timer: number | undefined;
