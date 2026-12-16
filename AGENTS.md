@@ -44,7 +44,7 @@ data/               角色图鉴、立绘 slug、版本与可抽取卡池（与�
 - 文档、UI 文案、代码注释均以简体中文为主；组件文案带游戏化风格和 emoji（如 🌟 大吉）。
 - 视觉规范：深色主题、玻璃拟态卡片、金色发光强调色；全局样式集中在 `globals.css`，Tailwind 类内联使用。改配色/布局前先读 `.impeccable.md`（设计上下文与五条设计原则）；运势语义色只用 `ww-gold/ww-mint/ww-amber/ww-danger` 四档，不要引入裸 emerald/orange/red。2026-09-06 重设计后新增 HUD 设计层（`globals.css` 底部）：`hud-panel/corner-brackets/panel/section-head/reveal-in/scanline`——卡内子面板用平色 `.panel` 而非玻璃，玻璃只做顶层容器；金色以"线"而非"面"出现。
 - 音频/敏感日志约定不存在；不要往生产代码里加 console.log（仅 ShareCard 有一个 error 日志）。
-- **角色名与立绘**：模拟抽卡每日 `DAILY_PULL_COUNT = 70` 抽；可抽取名单来自 `data/banners.json`（图鉴在 `data/characters.json`，立绘 slug 在 `data/characterImages.json`），由独立于保底主随机流的辅助 RNG 分配——调整卡池内容不会改变出货序列，只会改变展示名称。头像按 `public/characters/{slug}.png` 加载，缺图时 UI 自动用稀有度渐变占位。改数据后运行 `npm run validate:characters`。漂泊者等不可抽取角色可以进图鉴，不能进卡池。
+- **角色名与立绘**：模拟抽卡每日 `DAILY_PULL_COUNT = 70` 抽；浏览器只读 `data/banners.json`、`data/characterNames.json` 和 `data/characterImages.json`（`lib/gachaRoster.ts`）。图鉴标签留在 `data/characters.json`，按需从 `lib/characterCatalog.ts` 读取。完整校验只在 `npm run validate:characters`。辅助 RNG 独立于保底主随机流——调整卡池内容不会改变出货序列，只会改变展示名称。每个角色的 `availability` 必须和所在卡池一致。头像按 `public/characters/{slug}.png` 加载，缺图时 UI 自动用稀有度渐变占位。漂泊者等不可抽取角色可以进图鉴，不能进卡池。
 
 ## 下一步方向（2026-08-27 更新）
 

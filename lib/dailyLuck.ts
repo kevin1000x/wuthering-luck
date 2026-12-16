@@ -8,7 +8,7 @@ import {
     LIMITED_FIVE_STAR_NAMES,
     STANDARD_FIVE_STAR_NAMES,
     getCharacterImageSlug,
-} from '@/lib/characterCatalog';
+} from '@/lib/gachaRoster';
 import { ELEMENTS, type WutheringElement } from '@/lib/characterTypes';
 
 export type { WutheringElement };
@@ -74,8 +74,8 @@ const SOFT_PITY_START = 66;
 // 每日模拟抽数：70 抽进入软保底区间，绝大多数玩家能看到五星
 const DAILY_PULL_COUNT = 70;
 
-// 卡池名单来自 data/banners.json（经 lib/characterCatalog.ts）。
-// 这里不再内嵌角色表，避免图鉴和可抽取池混在一起。
+// 卡池名单来自 data/banners.json（经 lib/gachaRoster.ts）。
+// 图鉴标签留在 data/characters.json，抽卡模拟不读取。
 
 // ==================== 日期工具 ====================
 

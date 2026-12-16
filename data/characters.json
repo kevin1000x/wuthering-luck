@@ -10,7 +10,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.1"
+      "releaseVersion": "1.1",
+      "availability": "limited"
     },
     {
       "id": "zhezhi",
@@ -22,7 +23,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.2"
+      "releaseVersion": "1.2",
+      "availability": "limited"
     },
     {
       "id": "changli",
@@ -34,7 +36,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.1"
+      "releaseVersion": "1.1",
+      "availability": "limited"
     },
     {
       "id": "yinlin",
@@ -46,7 +49,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "limited"
     },
     {
       "id": "camellya",
@@ -58,7 +62,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "黑海岸",
-      "releaseVersion": "1.4"
+      "releaseVersion": "1.4",
+      "availability": "limited"
     },
     {
       "id": "roccia",
@@ -70,7 +75,8 @@
       "bodyType": "幼女",
       "gender": "女",
       "region": "黎那汐塔",
-      "releaseVersion": "2.0"
+      "releaseVersion": "2.0",
+      "availability": "limited"
     },
     {
       "id": "phoebe",
@@ -82,7 +88,8 @@
       "bodyType": "少女",
       "gender": "女",
       "region": "黎那汐塔",
-      "releaseVersion": "2.1"
+      "releaseVersion": "2.1",
+      "availability": "limited"
     },
     {
       "id": "zani",
@@ -94,7 +101,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "黎那汐塔",
-      "releaseVersion": "2.3"
+      "releaseVersion": "2.3",
+      "availability": "limited"
     },
     {
       "id": "cartethyia",
@@ -106,7 +114,8 @@
       "bodyType": "少女",
       "gender": "女",
       "region": "黎那汐塔",
-      "releaseVersion": "2.4"
+      "releaseVersion": "2.4",
+      "availability": "limited"
     },
     {
       "id": "brant",
@@ -118,7 +127,8 @@
       "bodyType": "成男",
       "gender": "男",
       "region": "黎那汐塔",
-      "releaseVersion": "2.1"
+      "releaseVersion": "2.1",
+      "availability": "limited"
     },
     {
       "id": "lupa",
@@ -130,7 +140,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "黎那汐塔",
-      "releaseVersion": "2.4"
+      "releaseVersion": "2.4",
+      "availability": "limited"
     },
     {
       "id": "augusta",
@@ -142,7 +153,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "黎那汐塔",
-      "releaseVersion": "2.6"
+      "releaseVersion": "2.6",
+      "availability": "limited"
     },
     {
       "id": "xiangli-yao",
@@ -154,7 +166,8 @@
       "bodyType": "成男",
       "gender": "男",
       "region": "瑝珑",
-      "releaseVersion": "1.2"
+      "releaseVersion": "1.2",
+      "availability": "limited"
     },
     {
       "id": "verina",
@@ -166,7 +179,8 @@
       "bodyType": "幼女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "standard"
     },
     {
       "id": "encore",
@@ -178,7 +192,8 @@
       "bodyType": "幼女",
       "gender": "女",
       "region": "黑海岸",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "standard"
     },
     {
       "id": "lingyang",
@@ -190,7 +205,8 @@
       "bodyType": "少男",
       "gender": "男",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "standard"
     },
     {
       "id": "jianxin",
@@ -202,7 +218,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "standard"
     },
     {
       "id": "calcharo",
@@ -214,7 +231,8 @@
       "bodyType": "成男",
       "gender": "男",
       "region": "新联邦",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "standard"
     },
     {
       "id": "chixia",
@@ -226,7 +244,8 @@
       "bodyType": "少女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "yangyang",
@@ -238,7 +257,8 @@
       "bodyType": "少女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "taoqi",
@@ -250,7 +270,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "baizhi",
@@ -262,7 +283,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "mortefi",
@@ -274,7 +296,8 @@
       "bodyType": "成男",
       "gender": "男",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "aalto",
@@ -286,7 +309,8 @@
       "bodyType": "成男",
       "gender": "男",
       "region": "黑海岸",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "sanhua",
@@ -298,7 +322,8 @@
       "bodyType": "成女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "danjin",
@@ -310,7 +335,8 @@
       "bodyType": "少女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "yuanwu",
@@ -322,7 +348,8 @@
       "bodyType": "成男",
       "gender": "男",
       "region": "瑝珑",
-      "releaseVersion": "1.0"
+      "releaseVersion": "1.0",
+      "availability": "four-star"
     },
     {
       "id": "lumi",
@@ -334,7 +361,8 @@
       "bodyType": "少女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.4"
+      "releaseVersion": "1.4",
+      "availability": "four-star"
     },
     {
       "id": "youhu",
@@ -346,7 +374,8 @@
       "bodyType": "幼女",
       "gender": "女",
       "region": "瑝珑",
-      "releaseVersion": "1.3"
+      "releaseVersion": "1.3",
+      "availability": "four-star"
     }
   ]
 }

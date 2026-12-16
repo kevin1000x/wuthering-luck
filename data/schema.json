@@ -5,6 +5,7 @@
   "genders": ["女", "男"],
   "regions": ["瑝珑", "黎那汐塔", "黑海岸", "新联邦"],
   "rarities": [4, 5],
+  "availabilities": ["limited", "standard", "four-star", "catalog"],
   "nonPullableIdPrefixes": ["rover"],
   "nonPullableNamePrefixes": ["漂泊者"],
   "characterFields": [
@@ -17,7 +18,8 @@
     "bodyType",
     "gender",
     "region",
-    "releaseVersion"
+    "releaseVersion",
+    "availability"
   ],
   "bannerFields": ["limitedFiveStars", "standardFiveStars", "fourStars"]
 }

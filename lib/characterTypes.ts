@@ -52,6 +52,13 @@ export type Region = (typeof REGIONS)[number];
 export const RARITIES = [4, 5] as const;
 export type CatalogRarity = (typeof RARITIES)[number];
 
+/**
+ * 卡池归属。图鉴可以是 catalog；可抽取角色必须和 data/banners.json 的名单一致。
+ * limited = 限定五星，standard = 常驻五星，four-star = 四星。
+ */
+export const AVAILABILITIES = ['limited', 'standard', 'four-star', 'catalog'] as const;
+export type Availability = (typeof AVAILABILITIES)[number];
+
 /** 图鉴可以收录，但不得写入 data/banners.json。 */
 export const NON_PULLABLE_ID_PREFIXES = ['rover'] as const;
 export const NON_PULLABLE_NAME_PREFIXES = ['漂泊者'] as const;
@@ -67,6 +74,7 @@ export const CHARACTER_FIELDS = [
     'gender',
     'region',
     'releaseVersion',
+    'availability',
 ] as const;
 
 export const BANNER_FIELDS = [
@@ -88,6 +96,7 @@ export interface CharacterProfile {
     gender: Gender;
     region: Region;
     releaseVersion: string;
+    availability: Availability;
 }
 
 export interface ValidatedCharacterData {
@@ -110,6 +119,8 @@ export interface CharacterDataInput {
     characters: unknown;
     images: unknown;
     banners: unknown;
+    /** 抽卡页面用的 id → 中文名。不传则跳过这份对照。 */
+    names?: unknown;
     /** 不传则跳过立绘文件检查（浏览器包没有目录列表）。 */
     portraitFiles?: readonly string[];
 }

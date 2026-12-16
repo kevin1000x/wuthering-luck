@@ -87,10 +87,10 @@ npm run validate:characters  # 校验角色图鉴、立绘映射与卡池引用
 
 图鉴和可抽取卡池是分开的。图鉴里有的角色，不会自动进入模拟抽卡。
 
-1. 档案写在 `data/characters.json`：属性、武器、星级、体型、性别、地区、实装版本，以及中英文名。
-2. 新的实装版本先加进 `data/versions.json`。新的属性、武器、体型、性别或地区要同时改 `data/schema.json` 和 `lib/characterTypes.ts`，两边必须逐项一致。
-3. 立绘 slug 写在 `data/characterImages.json`。slug 由英文名生成：小写，空格换成连字符（`Xiangli Yao` → `xiangli-yao`）。文件放在 `public/characters/{slug}.png`；没有文件时界面用稀有度渐变，不要提交未压缩的大图。
-4. 只有真正能从唤取获得的角色，才按顺序写进 `data/banners.json` 的限定五星、常驻五星或四星名单。三个名单互斥。漂泊者和其他不可抽取角色不能写进去。名单顺序就是辅助随机流的点名顺序，不需要时不要重排。
+1. 档案写在 `data/characters.json`：属性、武器、星级、体型、性别、地区、实装版本、中英文名，以及归属 `availability`（`limited` 限定五星、`standard` 常驻五星、`four-star` 四星、`catalog` 只进图鉴）。
+2. 新的实装版本先加进 `data/versions.json`。新的属性、武器、体型、性别、地区或归属要同时改 `data/schema.json` 和 `lib/characterTypes.ts`，两边必须逐项一致。
+3. 立绘 slug 写在 `data/characterImages.json`。slug 由英文名生成：小写，空格换成连字符（`Xiangli Yao` → `xiangli-yao`）。文件放在 `public/characters/{slug}.png`；没有文件时界面用稀有度渐变，不要提交未压缩的大图。中文名按 id 写进 `data/characterNames.json`。抽卡页面只读这份名单、卡池顺序和立绘 slug。
+4. 只有真正能从唤取获得的角色，才按顺序写进 `data/banners.json` 的限定五星、常驻五星或四星名单，并且必须和档案上的归属一致。三个名单互斥。漂泊者和其他不可抽取角色不能写进去。名单顺序就是辅助随机流的点名顺序，不需要时不要重排。
 5. 运行 `npm run validate:characters`。概率、保底、每日 70 抽和种子算法不读这些档案字段。
 
 ## 📁 项目结构
@@ -112,7 +112,8 @@ wuthering-luck/
 ├── data/                    # 角色图鉴、立绘 slug、版本与可抽取卡池
 ├── lib/                     # 工具库
 │   ├── dailyLuck.ts         # 种子 RNG + 保底模拟（不内嵌角色表）
-│   └── characterCatalog.ts  # 把 data/ 接到抽卡展示名与立绘
+│   ├── gachaRoster.ts       # 抽卡点名与立绘 slug（不带图鉴标签）
+│   └── characterCatalog.ts  # 按需读取图鉴标签
 ├── scripts/
 │   └── validate-characters.mjs
 ├── public/
@@ -241,10 +242,10 @@ npm run validate:characters  # Check character catalog, image slugs, and banner 
 
 The encyclopedia and the pullable banners are separate files. A catalog entry is not pullable until it is listed in `data/banners.json`.
 
-1. Add the profile to `data/characters.json` (element, weapon, rarity, body type, gender, region, release version, Chinese and English names).
+1. Add the profile to `data/characters.json` (element, weapon, rarity, body type, gender, region, release version, Chinese and English names, and `availability`: `limited`, `standard`, `four-star`, or `catalog`).
 2. Register a new release version in `data/versions.json` first. New enum values must be added to both `data/schema.json` and `lib/characterTypes.ts`.
-3. Map the portrait slug in `data/characterImages.json`. The slug is the English name in lowercase with spaces replaced by hyphens. Drop `public/characters/{slug}.png` if you have one; missing art falls back to the rarity gradient. Do not commit uncompressed binaries.
-4. Add a resonator to `data/banners.json` only when it can actually be convened. Limited 5-stars, standard 5-stars, and 4-stars are mutually exclusive. Rover and other non-pullable characters stay out of these lists. Array order is the auxiliary RNG name order.
+3. Map the portrait slug in `data/characterImages.json`. The slug is the English name in lowercase with spaces replaced by hyphens. Drop `public/characters/{slug}.png` if you have one; missing art falls back to the rarity gradient. Do not commit uncompressed binaries. Add the Chinese name to `data/characterNames.json` under the character id. The gacha page reads that name list, the banner order, and the slugs.
+4. Add a resonator to `data/banners.json` only when it can actually be convened, and keep that list aligned with `availability`. Limited 5-stars, standard 5-stars, and 4-stars are mutually exclusive. Rover and other non-pullable characters stay out of these lists. Array order is the auxiliary RNG name order.
 5. Run `npm run validate:characters`. Pity, rates, the daily 70 pulls, and the seed do not read these profile fields.
 
 ## 📁 Project Structure
@@ -265,7 +266,8 @@ wuthering-luck/
 ├── data/                    # Character catalog, portrait slugs, versions, pullable banners
 ├── lib/                     # Utility libraries
 │   ├── dailyLuck.ts         # Seeded RNG + pity simulation
-│   └── characterCatalog.ts  # Wires data/ into pull names and portraits
+│   ├── gachaRoster.ts       # Pull names and portrait slugs, without catalog tags
+│   └── characterCatalog.ts  # On-demand catalog tags
 ├── scripts/
 │   └── validate-characters.mjs
 ├── public/

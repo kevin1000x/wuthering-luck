@@ -6,7 +6,14 @@ import { validateCharacterData } from '../lib/characterRules.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 function readJson(relativePath, errors) {
-    const text = readFileSync(join(root, relativePath), 'utf8');
+    let text;
+    try {
+        text = readFileSync(join(root, relativePath), 'utf8');
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(`无法读取 ${relativePath}：${message}`);
+        return null;
+    }
     try {
         return JSON.parse(text);
     } catch (error) {
@@ -39,6 +46,7 @@ const versions = readJson('data/versions.json', parseErrors);
 const characters = readJson('data/characters.json', parseErrors);
 const images = readJson('data/characterImages.json', parseErrors);
 const banners = readJson('data/banners.json', parseErrors);
+const names = readJson('data/characterNames.json', parseErrors);
 
 const portraitDir = join(root, 'public', 'characters');
 let portraitFiles = [];
@@ -49,7 +57,13 @@ try {
     parseErrors.push(`无法读取 public/characters：${message}`);
 }
 
-const typeSource = readFileSync(join(root, 'lib', 'characterTypes.ts'), 'utf8');
+let typeSource = '';
+try {
+    typeSource = readFileSync(join(root, 'lib', 'characterTypes.ts'), 'utf8');
+} catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    parseErrors.push(`无法读取 lib/characterTypes.ts：${message}`);
+}
 const syncPairs = [
     ['ELEMENTS', 'elements'],
     ['WEAPONS', 'weapons'],
@@ -57,6 +71,7 @@ const syncPairs = [
     ['GENDERS', 'genders'],
     ['REGIONS', 'regions'],
     ['RARITIES', 'rarities'],
+    ['AVAILABILITIES', 'availabilities'],
     ['NON_PULLABLE_ID_PREFIXES', 'nonPullableIdPrefixes'],
     ['NON_PULLABLE_NAME_PREFIXES', 'nonPullableNamePrefixes'],
     ['CHARACTER_FIELDS', 'characterFields'],
@@ -82,6 +97,7 @@ const report = validateCharacterData({
     characters,
     images,
     banners,
+    names,
     portraitFiles,
 });
 
