@@ -4,16 +4,17 @@
 
 ## 技术栈与命令
 
-Next.js 14（App Router）+ React 18 + TypeScript + Tailwind CSS 3.4。图表用 Recharts，图标用 lucide-react，截图分享用 html2canvas。
+Next.js 14（App Router）+ React 18 + TypeScript + Tailwind CSS 3.4。图表用 Recharts，图标用 lucide-react。分享海报用 Canvas 2D 直接绘制。
 
 ```bash
 npm run dev      # 开发服务器 localhost:3000
 npm run build    # 生产构建
 npm run lint     # ESLint（extends next/core-web-vitals + next/typescript）
 npx tsc --noEmit # 类型检查（没有独立的 typecheck script）
+npm test         # node:test，经 tsx 跑 tests/。只覆盖偏好、命定和运势种子契约
 ```
 
-无测试框架；不要虚构 test 命令。
+不要虚构别的测试命令。
 
 ## ⚠️ 关键坑点（务必先读）
 
@@ -26,24 +27,30 @@ npx tsc --noEmit # 类型检查（没有独立的 typecheck script）
 ## 架构边界
 
 ```
-app/page.tsx        唯一页面，整块 'use client'：UID 输入 + 结果仪表盘 + html2canvas 截图
+app/page.tsx         首页，整块 'use client'：UID 输入
+app/report/page.tsx 结果页。useSearchParams 包在 Suspense 里
 app/layout.tsx      根布局、字体（Inter/Rajdhani）、SEO metadata
 app/globals.css     全局样式：鸣潮深色主题、玻璃拟态、金色光效动画、body 背景（bg.webp）
-components/         7 个展示组件，全部 'use client'，从 page.tsx 接 props
-lib/dailyLuck.ts    核心纯逻辑：本地日期工具、种子哈希、SeededRNG(LCG)、保底抽卡模拟器
+components/         展示组件，全部 'use client'
+lib/dailyLuck.ts    运势种子、LCG、保底抽卡。只从 gachaRoster 取点名，个性化代码不得 import 它来改随机流
+lib/gachaRoster.ts  抽卡点名与立绘 slug。不带图鉴标签，也不跑校验器
+lib/characterCatalog.ts 按需读 data/characters.json 的标签。不把校验器打进浏览器包
+lib/preference.ts   本命 localStorage。读回先做结构校验，展示只用图鉴名字
+lib/destiny.ts      命定共鸣者、心愿对照、签文。独立盐，不推进运势 RNG
+lib/posters.ts      每日运势签、本命角色海报。年度报告预留 annual-resonator
 data/               角色图鉴、立绘 slug、版本与可抽取卡池（与概率/保底分离）
 ```
 
 - 所有计算都在浏览器端完成；**默认零后端、不上传数据**。可选的 Supabase 云端同步（魔法链接登录 + watchlist 收藏表，`lib/supabase.ts`/`lib/account.ts`/`components/CloudSync.tsx`，建表脚本 `supabase/schema.sql`）仅在配置了 `NEXT_PUBLIC_SUPABASE_*` 环境变量后启用，未配置时 UI 自动隐藏、行为与纯客户端一致——新增云端功能必须保持这一降级约定。
 - 历史运势不落库：`getFortuneForDate` 可按日期确定性推演，任何"历史规律"类需求优先纯计算实现（见 `components/HistoryHeatmap.tsx`）。
-- 引入新组件时沿用现有模式：顶部 `'use client'` + 命名导出类型从 `@/lib/dailyLuck` 取。
+- 引入新组件时沿用现有模式：顶部 `'use client'`。运势类型从 `@/lib/dailyLuck` 取；本命类型从 `@/lib/preference` 取。
 - 路径别名 `@/*` 映射到仓库根目录。
 
 ## 约定
 
 - 文档、UI 文案、代码注释均以简体中文为主；组件文案带游戏化风格和 emoji（如 🌟 大吉）。
 - 视觉规范：深色主题、玻璃拟态卡片、金色发光强调色；全局样式集中在 `globals.css`，Tailwind 类内联使用。改配色/布局前先读 `.impeccable.md`（设计上下文与五条设计原则）；运势语义色只用 `ww-gold/ww-mint/ww-amber/ww-danger` 四档，不要引入裸 emerald/orange/red。2026-09-06 重设计后新增 HUD 设计层（`globals.css` 底部）：`hud-panel/corner-brackets/panel/section-head/reveal-in/scanline`——卡内子面板用平色 `.panel` 而非玻璃，玻璃只做顶层容器；金色以"线"而非"面"出现。
-- 音频/敏感日志约定不存在；不要往生产代码里加 console.log（仅 ShareCard 有一个 error 日志）。
+- 音频/敏感日志约定不存在；不要往生产代码里加 console.log。
 - **角色名与立绘**：模拟抽卡每日 `DAILY_PULL_COUNT = 70` 抽；浏览器只读 `data/banners.json`、`data/characterNames.json` 和 `data/characterImages.json`（`lib/gachaRoster.ts`）。图鉴标签留在 `data/characters.json`，按需从 `lib/characterCatalog.ts` 读取。完整校验只在 `npm run validate:characters`。辅助 RNG 独立于保底主随机流——调整卡池内容不会改变出货序列，只会改变展示名称。每个角色的 `availability` 必须和所在卡池一致。头像按 `public/characters/{slug}.png` 加载，缺图时 UI 自动用稀有度渐变占位。漂泊者等不可抽取角色可以进图鉴，不能进卡池。
 
 ## 下一步方向（2026-08-27 更新）
@@ -52,7 +59,7 @@ data/               角色图鉴、立绘 slug、版本与可抽取卡池（与�
 
 产品向待办：
 - ~~社交传播最小闭环~~ ✅ 2026-09-07 已完成：URL 分享链接（`?uid=`自动检测、`?compare=`对比）、文字战绩复制、最近 UID 本地记忆（`lib/record.ts`）。
-- 历史运势日历热力图（30 天），回答"我这周欧不欧"。
+- ~~历史运势日历热力图~~ ✅ 已在结果页，按日期推演，不落库。
 - 英文界面 i18n（鸣潮有全球服受众）。
 
 ## 参考资料

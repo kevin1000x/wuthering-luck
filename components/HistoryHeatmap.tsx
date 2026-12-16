@@ -66,7 +66,7 @@ export default function HistoryHeatmap({ uid }: HistoryHeatmapProps) {
     return (
         <div className="reveal-in">
             <div className="section-head mb-4">
-                <span className="index">05</span>
+                <span className="index">06</span>
                 <h3 className="text-lg md:text-xl font-bold text-white font-display tracking-wide whitespace-nowrap">历史规律</h3>
                 <span className="text-xs text-white/35 font-display tracking-[0.25em] uppercase">Fortune History</span>
                 <span className="rule" />

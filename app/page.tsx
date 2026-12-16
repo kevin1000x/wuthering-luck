@@ -7,6 +7,7 @@ import { isValidUid } from '@/lib/dailyLuck';
 import Navbar from '@/components/Navbar';
 import WaveDecoration from '@/components/WaveDecoration';
 import CloudSync from '@/components/CloudSync';
+import FavoriteOnboarding from '@/components/FavoriteOnboarding';
 import { loadRecentUids, saveRecentUid, relativeDayLabel, RecentUid } from '@/lib/record';
 
 export default function Home() {
@@ -189,6 +190,8 @@ export default function Home() {
                         </div>
                     )}
                 </section>
+
+                <FavoriteOnboarding showInvite showTrigger />
 
                 {/* 云端同步（配置 Supabase 后显示，未配置自动隐藏） */}
                 <CloudSync />

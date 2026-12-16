@@ -18,13 +18,14 @@
 - **模拟抽卡**: 70 连抽卡模拟，命中结果带角色名称与立绘展示（不消耗真实资源）
 - **运势趋势图**: 显示过去 2 天、今天和未来 4 天的运势走势
 - **ROI 分析**: 根据运势分数评估今日抽卡的投资回报率建议
+- **可选本命**: 本地选择 3 位角色，并可做 5–10 组对比。不上传，不改变运势和七十连
 
 ### 🎨 界面特色
 - 深色主题配合游戏《鸣潮》风格
 - 玻璃拟态设计 (Glassmorphism)
 - 流畅的动画效果和金色发光特效
 - 响应式设计，支持移动端和桌面端
-- 支持截图分享功能
+- 可选本命角色（只存在本地）与 Canvas 海报分享
 
 ### 🔬 技术实现
 - **确定性随机数生成**: 使用 LCG（线性同余生成器）算法确保同一 UID 同一天的结果完全一致
@@ -38,7 +39,7 @@
 - **样式**: [Tailwind CSS](https://tailwindcss.com/)
 - **图表**: [Recharts](https://recharts.org/)
 - **图标**: [Lucide React](https://lucide.dev/)
-- **截图**: [html2canvas](https://html2canvas.hertzen.com/)
+- **海报**: Canvas 2D（每日运势签、本命角色海报）
 - **部署**: [Vercel](https://vercel.com/)
 
 ## 📦 本地开发
@@ -81,6 +82,7 @@ npm run build                # 构建生产版本
 npm run start                # 启动生产服务器
 npm run lint                 # 运行 ESLint 代码检查
 npm run validate:characters  # 校验角色图鉴、立绘映射与卡池引用
+npm test                     # 偏好、命定与运势种子契约
 ```
 
 ### 角色数据怎么更新
@@ -100,20 +102,23 @@ wuthering-luck/
 ├── app/                      # Next.js App Router 页面
 │   ├── globals.css          # 全局样式（鸣潮主题 + 动画，背景用 bg.webp）
 │   ├── layout.tsx           # 根布局
-│   └── page.tsx             # 主页面（UID 输入 + 运势仪表盘）
-├── components/              # React 组件
-│   ├── Navbar.tsx           # 导航栏
-│   ├── ScoreDisplay.tsx     # 运势分数显示
-│   ├── TrendChart.tsx       # 趋势图表
-│   ├── PullResults.tsx      # 抽卡结果卡片（角色立绘 + 渐变占位）
-│   ├── ROIAnalysis.tsx      # ROI 分析 + 玄学抽卡地点
-│   ├── ShareCard.tsx        # 分享卡片
-│   └── WaveDecoration.tsx   # 波浪装饰
+│   ├── page.tsx             # 首页（UID 输入）
+│   └── report/page.tsx      # 运势报告
+├── components/              # React 组件（客户端）
+│   ├── FavoriteOnboarding.tsx # 可选本命选择
+│   ├── DestinyPanel.tsx     # 今日命定共鸣者
+│   ├── PosterActions.tsx    # Canvas 海报预览与保存
+│   ├── PullResults.tsx      # 抽卡结果（缺图用稀有度渐变）
+│   └── TrendChart.tsx       # 七日趋势（Recharts）
 ├── data/                    # 角色图鉴、立绘 slug、版本与可抽取卡池
-├── lib/                     # 工具库
+├── lib/
 │   ├── dailyLuck.ts         # 种子 RNG + 保底模拟（不内嵌角色表）
 │   ├── gachaRoster.ts       # 抽卡点名与立绘 slug（不带图鉴标签）
-│   └── characterCatalog.ts  # 按需读取图鉴标签
+│   ├── characterCatalog.ts  # 按需读取图鉴标签，不打包校验器
+│   ├── preference.ts        # 本命 localStorage 与偏好标签
+│   ├── destiny.ts           # 命定共鸣者（独立盐，不改运势）
+│   └── posters.ts           # 海报模板
+├── tests/                   # node:test，经 tsx 执行
 ├── scripts/
 │   └── validate-characters.mjs
 ├── public/
@@ -131,11 +136,11 @@ wuthering-luck/
 2. **可选昵称**: 可以输入游戏昵称用于个性化显示
 3. **查看运势**: 点击"开始检测"按钮生成今日运势报告
 4. **查看分析**: 浏览运势分数、模拟抽卡结果、趋势图和 ROI 分析
-5. **分享结果**: 点击截图按钮保存并分享您的运势结果
+5. **分享结果**: 在报告里打开「分享海报」，保存每日运势签或本命角色海报
 
 ## 🔐 隐私说明
 
-运势计算完全在浏览器本地完成。默认情况下不收集、不存储、不上传任何用户数据。
+运势计算完全在浏览器本地完成。默认不上传任何数据。最近查询的 UID，以及可选的本命画像，只写在这台设备的 localStorage，读回时会先做结构校验。
 
 可选的云端同步功能（收藏 UID 跨设备）需用户主动通过邮箱魔法链接登录后才会启用，同步的数据仅有收藏的 UID 列表；未登录或未配置 Supabase 时，站点行为与纯本地应用完全一致。
 
@@ -173,13 +178,14 @@ Wuthering Waves Fortune Detector is a fun web application built with Next.js tha
 - **Gacha Simulation**: 70-pull gacha simulation with character names and portraits (no real resources consumed)
 - **Trend Chart**: Display fortune trends for past 2 days, today, and next 4 days
 - **ROI Analysis**: Investment return recommendations based on daily fortune scores
+- **Optional favorites**: Pick 3 characters locally, with an optional 5–10 comparisons. Nothing is uploaded, and luck and the 70 pulls stay the same
 
 ### 🎨 UI Highlights
 - Dark theme matching Wuthering Waves game style
 - Glassmorphism design
 - Smooth animations with golden glow effects
 - Responsive design for mobile and desktop
-- Screenshot sharing functionality
+- Optional local favorite characters and Canvas poster export
 
 ### 🔬 Technical Implementation
 - **Deterministic RNG**: Uses LCG (Linear Congruential Generator) algorithm ensuring consistent results for same UID on same day
@@ -193,7 +199,7 @@ Wuthering Waves Fortune Detector is a fun web application built with Next.js tha
 - **Styling**: [Tailwind CSS](https://tailwindcss.com/)
 - **Charts**: [Recharts](https://recharts.org/)
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **Screenshot**: [html2canvas](https://html2canvas.hertzen.com/)
+- **Posters**: Canvas 2D (daily fortune slip and favorite-character poster)
 - **Deployment**: [Vercel](https://vercel.com/)
 
 ## 📦 Local Development
@@ -236,6 +242,7 @@ npm run build                # Build for production
 npm run start                # Start production server
 npm run lint                 # Run ESLint code check
 npm run validate:characters  # Check character catalog, image slugs, and banner ids
+npm test                     # Preference, destiny, and fortune-seed contract
 ```
 
 ### Updating character data
@@ -255,19 +262,23 @@ wuthering-luck/
 ├── app/                      # Next.js App Router pages
 │   ├── globals.css          # Global styles
 │   ├── layout.tsx           # Root layout
-│   └── page.tsx             # Main page
-├── components/              # React components
-│   ├── ScoreDisplay.tsx     # Fortune score display
-│   ├── TrendChart.tsx       # Trend chart
-│   ├── PullResults.tsx      # Pull results display
-│   ├── ROIAnalysis.tsx      # ROI analysis
-│   ├── ShareCard.tsx        # Share card
-│   └── WaveDecoration.tsx   # Wave decoration
+│   ├── page.tsx             # Home (UID entry)
+│   └── report/page.tsx      # Fortune report
+├── components/              # Client components
+│   ├── FavoriteOnboarding.tsx
+│   ├── DestinyPanel.tsx
+│   ├── PosterActions.tsx
+│   ├── PullResults.tsx
+│   └── TrendChart.tsx       # Seven-day trend (Recharts)
 ├── data/                    # Character catalog, portrait slugs, versions, pullable banners
-├── lib/                     # Utility libraries
+├── lib/
 │   ├── dailyLuck.ts         # Seeded RNG + pity simulation
 │   ├── gachaRoster.ts       # Pull names and portrait slugs, without catalog tags
-│   └── characterCatalog.ts  # On-demand catalog tags
+│   ├── characterCatalog.ts  # On-demand catalog tags, without the validator
+│   ├── preference.ts        # Local favorite profile
+│   ├── destiny.ts           # Destined resonator (separate salt)
+│   └── posters.ts           # Poster templates
+├── tests/                   # node:test via tsx
 ├── scripts/
 │   └── validate-characters.mjs
 ├── public/
@@ -285,11 +296,11 @@ wuthering-luck/
 2. **Optional Nickname**: Optionally enter your game nickname for personalized display
 3. **Check Fortune**: Click "Start Detection" button to generate today's fortune report
 4. **View Analysis**: Browse fortune scores, simulated pull results, trend charts, and ROI analysis
-5. **Share Results**: Click screenshot button to save and share your fortune results
+5. **Share Results**: Open “分享海报” on the report and save a daily slip or favorite poster
 
 ## 🔐 Privacy Notice
 
-Fortune calculation runs entirely in your browser. By default, no user data is collected, stored, or uploaded.
+Fortune calculation runs entirely in your browser. Nothing is uploaded by default. Recent UIDs and the optional favorite profile stay in this device's localStorage and are schema-checked before use.
 
 The optional cloud sync (watchlist across devices) only activates after you explicitly sign in via an email magic link; the only synced data is your saved UID list. Without signing in (or without Supabase configured), the site behaves exactly like a fully local app.
 

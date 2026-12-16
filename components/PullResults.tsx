@@ -6,6 +6,8 @@ import { useMemo, useState } from 'react';
 
 interface PullResultsProps {
     results: GachaResult[];
+    /** 本命角色名。不传表示没有画像，七十连展示保持原样。 */
+    wishlistNames?: readonly string[];
 }
 
 // 角色头像：优先加载 public/characters/{slug}.png，缺失时用稀有度渐变占位
@@ -45,10 +47,12 @@ function CharacterAvatar({ name, rarity }: { name?: string; rarity: number }) {
 // 单个卡片组件（入场由 .deal-card 的 CSS animation-delay 驱动）
 function PullCard({
     result,
-    index
+    index,
+    wished,
 }: {
     result: GachaResult;
     index: number;
+    wished: boolean;
 }) {
     // 生成星星数量
     const renderStars = (count: number, colorClass: string) => {
@@ -117,6 +121,14 @@ function PullCard({
                 <div className="absolute inset-0 bg-gradient-radial from-ww-gold/20 via-transparent to-transparent animate-pulse" />
             )}
 
+            {wished && (
+                <div className="absolute top-1.5 left-1.5 z-20">
+                    <span className="px-1 py-0.5 text-xs font-display text-ww-gold border border-ww-gold/70 bg-black/55">
+                        心愿
+                    </span>
+                </div>
+            )}
+
             {/* UP 标识 */}
             {result.isUp && result.rarity >= 4 && (
                 <div className="absolute top-1.5 right-1.5 z-20">
@@ -171,7 +183,7 @@ function PullCard({
     );
 }
 
-export default function PullResults({ results }: PullResultsProps) {
+export default function PullResults({ results, wishlistNames }: PullResultsProps) {
     const [onlyHighRarity, setOnlyHighRarity] = useState(false);
 
     // 展示列表：可切换为"仅4星以上"，避免70张长列表难翻。
@@ -180,6 +192,14 @@ export default function PullResults({ results }: PullResultsProps) {
         () => (onlyHighRarity ? results.filter(r => r.rarity >= 4) : results),
         [results, onlyHighRarity]
     );
+    const wishedNames = useMemo(() => new Set(wishlistNames ?? []), [wishlistNames]);
+    const wishHits = wishlistNames
+        ? results.filter((result) => result.name !== undefined && wishedNames.has(result.name))
+        : [];
+    const wishNames = wishHits.reduce<string[]>((names, hit) => {
+        if (hit.name && !names.includes(hit.name)) names.push(hit.name);
+        return names;
+    }, []);
 
     const fiveStarCount = results.filter(r => r.rarity === 5).length;
     const fourStarCount = results.filter(r => r.rarity === 4).length;
@@ -211,6 +231,20 @@ export default function PullResults({ results }: PullResultsProps) {
                 </div>
             </div>
 
+            {wishlistNames && (
+                <div className="panel mb-4 px-4 py-3 text-sm">
+                    <p className="text-white/80">
+                        心愿命中 {wishHits.length} 次
+                        {wishNames.length > 0 && (
+                            <span className="text-white/55">：{wishNames.join('、')}</span>
+                        )}
+                    </p>
+                    <p className="mt-1 text-xs text-white/50 leading-relaxed">
+                        只对照这次七十连里的角色名。未进卡池的本命不会出现，抽卡序列没有改动。
+                    </p>
+                </div>
+            )}
+
             {/* 筛选条 */}
             <div className="mb-3 flex items-center gap-2">
                 {([
@@ -241,6 +275,7 @@ export default function PullResults({ results }: PullResultsProps) {
                         key={`${result.pullNumber}-${index}`}
                         result={result}
                         index={index}
+                        wished={result.name !== undefined && wishedNames.has(result.name)}
                     />
                 ))}
             </div>

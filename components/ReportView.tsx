@@ -1,19 +1,25 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Camera, Download, Copy, Scan } from 'lucide-react';
-import { getDailyFortune, generateTrendData, isValidUid } from '@/lib/dailyLuck';
+import { Copy, Scan } from 'lucide-react';
+import { getCharacterById } from '@/lib/characterCatalog';
+import { getDailyFortune, generateTrendData, getFortuneForDate, getLocalDateStr, isValidUid } from '@/lib/dailyLuck';
+import { alignmentTitle, buildDestinyReading } from '@/lib/destiny';
+import type { PosterInput } from '@/lib/posters';
+import { tagLabel } from '@/lib/preference';
 import ScoreDisplay from '@/components/ScoreDisplay';
 import TrendChart from '@/components/TrendChart';
 import PullResults from '@/components/PullResults';
 import ROIAnalysis from '@/components/ROIAnalysis';
-import ShareCard from '@/components/ShareCard';
 import CompareCard from '@/components/CompareCard';
 import HistoryHeatmap from '@/components/HistoryHeatmap';
+import DestinyPanel from '@/components/DestinyPanel';
+import FavoriteOnboarding from '@/components/FavoriteOnboarding';
 import WaveDecoration from '@/components/WaveDecoration';
 import Navbar from '@/components/Navbar';
+import { usePreference } from '@/components/usePreference';
 import { elementIcons, ELEMENT_ECHO_SETS } from '@/components/elementVisuals';
 import { buildRecordText, buildCompareLink } from '@/lib/record';
 
@@ -44,18 +50,95 @@ export default function ReportView() {
     );
 
     const [copied, setCopied] = useState<'record' | 'link' | null>(null);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const shareCardRef = useRef<HTMLDivElement>(null);
+    const [editorOpen, setEditorOpen] = useState(false);
+    const { ready: preferenceReady, profile, skipped } = usePreference();
 
-    const pullStats = useMemo(() => {
-        if (!fortune) return { star5: 0, star4: 0, star3: 0 };
-        const results = fortune.simulatedPull.results;
+    const historySummary = useMemo(() => {
+        if (!uidValid) return { avg: 0, delta: 0 };
+        const scores: number[] = [];
+        const now = new Date();
+        for (let i = 29; i >= 0; i -= 1) {
+            const day = new Date(now);
+            day.setDate(day.getDate() - i);
+            scores.push(getFortuneForDate(uid, getLocalDateStr(day)));
+        }
+        const todayScore = scores[scores.length - 1] ?? 0;
+        const yesterdayScore = scores[scores.length - 2] ?? todayScore;
+        const avg = Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length);
+        return { avg, delta: todayScore - yesterdayScore };
+    }, [uid, uidValid]);
+
+    const reading = useMemo(() => {
+        if (!fortune || !preferenceReady) return null;
+        return buildDestinyReading({
+            uid: fortune.userId,
+            date: fortune.date,
+            luckyElement: fortune.luckyElement,
+            pulls: fortune.simulatedPull.results.map((pull) => ({
+                name: pull.name,
+                rarity: pull.rarity,
+            })),
+            profile,
+            trend: trendData.map((point) => ({ label: point.label, score: point.score })),
+            historyAvg: historySummary.avg,
+            historyDelta: historySummary.delta,
+        });
+    }, [fortune, preferenceReady, profile, trendData, historySummary]);
+
+    const wishlistNames = useMemo(() => {
+        if (!profile) return undefined;
+        return profile.favoriteIds.flatMap((id) => {
+            const name = getCharacterById(id)?.name;
+            return name ? [name] : [];
+        });
+    }, [profile]);
+
+    const posterInput = useMemo<PosterInput | null>(() => {
+        if (!fortune || !reading) return null;
+        const favorites = profile?.favoriteIds.flatMap((id) => {
+            const character = getCharacterById(id);
+            if (!character) return [];
+            return [{
+                name: character.name,
+                element: character.element,
+                weapon: character.weapon,
+                rarity: character.rarity,
+            }];
+        }) ?? [];
+        const hitNames = reading.wishlistHits.reduce<string[]>((names, hit) => {
+            if (!names.includes(hit.name)) names.push(hit.name);
+            return names;
+        }, []);
         return {
-            star5: results.filter(r => r.rarity === 5).length,
-            star4: results.filter(r => r.rarity === 4).length,
-            star3: results.filter(r => r.rarity === 3).length,
+            uid: fortune.userId,
+            date: fortune.date,
+            luckScore: fortune.luckScore,
+            luckLevel: fortune.luckLevel,
+            luckyElement: fortune.luckyElement,
+            pullCount: fortune.simulatedPull.pullCount,
+            fiveStars: fortune.simulatedPull.totalFiveStars,
+            fourStars: fortune.simulatedPull.totalFourStars,
+            wishlistHitNames: hitNames,
+            story: reading.story,
+            alignmentLabel: `${reading.alignment} · ${alignmentTitle(reading.alignment)}`,
+            trend: trendData.map((point) => ({ label: point.label, score: point.score })),
+            historyAvg: historySummary.avg,
+            historyDelta: historySummary.delta,
+            depthNote: reading.depthNote,
+            destinedName: reading.character.name,
+            destinedElement: reading.character.element,
+            destinedWeapon: reading.character.weapon,
+            destinedRegion: reading.character.region,
+            profile: profile
+                ? {
+                    depth: profile.depth,
+                    comparisonCount: profile.comparisons.length,
+                    favorites,
+                    tagLabels: profile.tags.map((tag) => tagLabel(tag)),
+                }
+                : null,
         };
-    }, [fortune]);
+    }, [fortune, reading, profile, trendData, historySummary]);
 
     const handleCopyRecord = async () => {
         if (!fortune) return;
@@ -77,43 +160,6 @@ export default function ReportView() {
             setTimeout(() => setCopied(null), 2000);
         } catch {
             setCopied(null);
-        }
-    };
-
-    const handleGenerateCard = async () => {
-        if (!shareCardRef.current || !fortune) return;
-
-        setIsGenerating(true);
-        try {
-            // html2canvas 体积较大，按需加载以减小首屏包体
-            const { default: html2canvas } = await import('html2canvas');
-            shareCardRef.current.style.position = 'fixed';
-            shareCardRef.current.style.left = '0';
-            shareCardRef.current.style.top = '0';
-            shareCardRef.current.style.zIndex = '-1';
-
-            const canvas = await html2canvas(shareCardRef.current, {
-                backgroundColor: null,
-                scale: 2,
-                useCORS: true,
-                logging: false,
-            });
-
-            shareCardRef.current.style.position = 'absolute';
-            shareCardRef.current.style.left = '-9999px';
-            shareCardRef.current.style.top = '-9999px';
-            shareCardRef.current.style.zIndex = 'auto';
-
-            const link = document.createElement('a');
-            const date = fortune.date;
-            link.download = `Wuthering_Luck_${date}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-        } catch (error) {
-            console.error('生成分享卡片失败:', error);
-            alert('生成失败，请重试');
-        } finally {
-            setIsGenerating(false);
         }
     };
 
@@ -145,12 +191,7 @@ export default function ReportView() {
             <Navbar />
             <WaveDecoration />
 
-            {/* 隐藏的分享卡片 */}
-            <ShareCard
-                ref={shareCardRef}
-                fortune={fortune}
-                pullStats={pullStats}
-            />
+            <FavoriteOnboarding open={editorOpen} onOpenChange={setEditorOpen} />
 
             <div className="relative z-10 max-w-6xl mx-auto px-4 pt-24 pb-12">
                 {/* 返回条 */}
@@ -177,36 +218,25 @@ export default function ReportView() {
                         action={
                             <div className="shrink-0 self-center flex items-center gap-2">
                                 <button
+                                    type="button"
                                     onClick={handleCopyRecord}
-                                    className="flex items-center gap-1.5 px-4 py-2 rounded-sm
+                                    className="flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-sm
                                              bg-white/5 border border-white/10 hover:border-ww-gold/40
                                              text-white/60 hover:text-ww-gold transition-colors
-                                             font-display text-sm"
+                                             font-display text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ww-gold"
                                 >
                                     <Copy className="w-4 h-4" />
                                     {copied === 'record' ? '已复制' : '复制战绩'}
                                 </button>
-                                <button
-                                    onClick={handleGenerateCard}
-                                    disabled={isGenerating}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-sm
+                                <a
+                                    href="#destiny-posters"
+                                    className="flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-sm
                                              bg-white/5 border border-white/10 hover:border-ww-gold/40
                                              text-white/60 hover:text-ww-gold transition-colors
-                                             disabled:opacity-50 disabled:cursor-not-allowed
-                                             font-display text-sm"
+                                             font-display text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ww-gold"
                                 >
-                                    {isGenerating ? (
-                                        <>
-                                            <Download className="w-4 h-4 animate-bounce" />
-                                            生成中…
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Camera className="w-4 h-4" />
-                                            生成运势卡
-                                        </>
-                                    )}
-                                </button>
+                                    分享海报
+                                </a>
                             </div>
                         }
                     />
@@ -223,22 +253,31 @@ export default function ReportView() {
                         </div>
                     )}
 
-                    {/* 02 命运模拟 */}
+                    <DestinyPanel
+                        ready={preferenceReady}
+                        reading={reading}
+                        profile={profile}
+                        skipped={skipped}
+                        posterInput={posterInput}
+                        onEdit={() => setEditorOpen(true)}
+                    />
+
+                    {/* 03 命运模拟 */}
                     <div className="reveal-in">
                         <div className="section-head mb-4">
-                            <span className="index">02</span>
+                            <span className="index">03</span>
                             <h3 className="text-lg md:text-xl font-bold text-white font-display tracking-wide whitespace-nowrap">命运模拟七十连</h3>
                             <span className="text-xs text-white/35 font-display tracking-[0.25em] uppercase hidden sm:inline">Gacha Simulation</span>
                             <span className="text-white/35 text-xs hidden lg:inline">进入软保底区间，大概率出金</span>
                             <span className="rule" />
                         </div>
-                        <PullResults results={fortune.simulatedPull.results} />
+                        <PullResults results={fortune.simulatedPull.results} wishlistNames={wishlistNames} />
                     </div>
 
-                    {/* 03 运势趋势 */}
+                    {/* 04 运势趋势 */}
                     <div className="reveal-in">
                         <div className="section-head mb-4">
-                            <span className="index">03</span>
+                            <span className="index">04</span>
                             <h3 className="text-lg md:text-xl font-bold text-white font-display tracking-wide whitespace-nowrap">运势趋势预测</h3>
                             <span className="text-xs text-white/35 font-display tracking-[0.25em] uppercase">Trend</span>
                             <span className="rule" />
@@ -248,10 +287,10 @@ export default function ReportView() {
                         </div>
                     </div>
 
-                    {/* 04 投资策略 */}
+                    {/* 05 投资策略 */}
                     <div className="reveal-in">
                         <div className="section-head mb-4">
-                            <span className="index">04</span>
+                            <span className="index">05</span>
                             <h3 className="text-lg md:text-xl font-bold text-white font-display tracking-wide whitespace-nowrap">投资策略分析</h3>
                             <span className="text-xs text-white/35 font-display tracking-[0.25em] uppercase">Strategy</span>
                             <span className="rule" />
