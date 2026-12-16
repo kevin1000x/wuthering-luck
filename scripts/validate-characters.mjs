@@ -17,12 +17,15 @@ function readJson(relativePath, errors) {
 }
 
 function extractConstLiterals(source, name) {
-    const match = source.match(new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const;`));
-    if (!match) return null;
-    const body = match[1];
-    const strings = [...body.matchAll(/'([^']*)'/g)].map((item) => item[1]);
-    if (strings.length > 0) return strings;
-    return [...body.matchAll(/(?<![\w.])(\d+)(?![\w.])/g)].map((item) => Number(item[1]));
+    const pattern = /export const ([A-Z][A-Z0-9_]*) = \[([\s\S]*?)\] as const;/g;
+    for (const match of source.matchAll(pattern)) {
+        if (match[1] !== name) continue;
+        const body = match[2];
+        const strings = [...body.matchAll(/'([^']*)'/g)].map((item) => item[1]);
+        if (strings.length > 0) return strings;
+        return [...body.matchAll(/(?<![\w.])(\d+)(?![\w.])/g)].map((item) => Number(item[1]));
+    }
+    return null;
 }
 
 function sameList(left, right) {
