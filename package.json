@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "validate:characters": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/validate-characters.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.115.0",

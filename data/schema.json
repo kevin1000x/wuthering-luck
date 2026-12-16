@@ -1,0 +1,23 @@
+{
+  "elements": ["热熔", "衍射", "气动", "冷凝", "导电", "湮灭"],
+  "weapons": ["迅刀", "长刃", "佩枪", "臂铠", "音感仪"],
+  "bodyTypes": ["幼女", "少女", "成女", "少男", "成男"],
+  "genders": ["女", "男"],
+  "regions": ["瑝珑", "黎那汐塔", "黑海岸", "新联邦"],
+  "rarities": [4, 5],
+  "nonPullableIdPrefixes": ["rover"],
+  "nonPullableNamePrefixes": ["漂泊者"],
+  "characterFields": [
+    "id",
+    "name",
+    "nameEn",
+    "element",
+    "weapon",
+    "rarity",
+    "bodyType",
+    "gender",
+    "region",
+    "releaseVersion"
+  ],
+  "bannerFields": ["limitedFiveStars", "standardFiveStars", "fourStars"]
+}

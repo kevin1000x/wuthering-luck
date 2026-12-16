@@ -3,9 +3,19 @@
  * 使用 SHA-256 哈希生成确定性种子
  */
 
+import {
+    FOUR_STAR_NAMES,
+    LIMITED_FIVE_STAR_NAMES,
+    STANDARD_FIVE_STAR_NAMES,
+    getCharacterImageSlug,
+} from '@/lib/characterCatalog';
+import { ELEMENTS, type WutheringElement } from '@/lib/characterTypes';
+
+export type { WutheringElement };
+export { getCharacterImageSlug };
+
 // ==================== 类型定义 ====================
 
-export type WutheringElement = '热熔' | '衍射' | '气动' | '冷凝' | '导电' | '湮灭';
 export type Rarity = 3 | 4 | 5;
 
 export interface GachaResult {
@@ -42,9 +52,18 @@ export interface TrendDataPoint {
 
 // ==================== 常量 ====================
 
-const WUTHERING_ELEMENTS: WutheringElement[] = [
-    '热熔', '衍射', '气动', '冷凝', '导电', '湮灭'
-];
+// 顺序属于种子契约：只许与角色枚举集合一致，不能改成 schema 的遍历顺序
+const WUTHERING_ELEMENTS = [
+    '热熔', '衍射', '气动', '冷凝', '导电', '湮灭',
+] as const satisfies readonly WutheringElement[];
+
+const elementSet = new Set<string>(ELEMENTS);
+if (
+    WUTHERING_ELEMENTS.length !== ELEMENTS.length
+    || WUTHERING_ELEMENTS.some((element) => !elementSet.has(element))
+) {
+    throw new Error('幸运属性列表与角色枚举不一致');
+}
 
 const BASE_5STAR_RATE = 0.008;
 const BASE_4STAR_RATE = 0.06;
@@ -55,57 +74,8 @@ const SOFT_PITY_START = 66;
 // 每日模拟抽数：70 抽进入软保底区间，绝大多数玩家能看到五星
 const DAILY_PULL_COUNT = 70;
 
-// ==================== 卡池数据 ====================
-
-/** 五星UP候选池（每日UP结果由种子决定） */
-const UP_FIVE_STAR_POOL: Record<string, string> = {
-    '今汐': 'jinhsi',
-    '折枝': 'zhezhi',
-    '长离': 'changli',
-    '吟霖': 'yinlin',
-    '椿': 'camellya',
-    '洛可可': 'roccia',
-    '菲比': 'phoebe',
-    '赞妮': 'zani',
-    '卡提希娅': 'cantarella',
-    '布兰特': 'brant',
-    '露帕': 'lupa',
-    '奥古斯塔': 'augusta',
-};
-
-/** 五星常驻池（歪了的时候出这些） */
-const OFF_BANNER_FIVE_STAR_POOL: Record<string, string> = {
-    '维里奈': 'verina',
-    '安可': 'encore',
-    '凌阳': 'lingyang',
-    '鉴心': 'jianxin',
-    '卡卡罗': 'calcharo',
-    '相里要': 'xiangli-yao',
-};
-
-/** 四星共鸣者池 */
-const FOUR_STAR_POOL: Record<string, string> = {
-    '炽霞': 'chixia',
-    '秧秧': 'yangyang',
-    '桃祈': 'taoqi',
-    '白芷': 'baizhi',
-    '莫特斐': 'mortefi',
-    '秋水': 'aalto',
-    '散华': 'sanhua',
-    '丹瑾': 'danjin',
-    '渊武': 'yuanwu',
-    '灯灯': 'lumi',
-    '釉瑚': 'youhu',
-};
-
-/** 角色名 → public/characters/{slug}.png 的文件名 */
-export function getCharacterImageSlug(name: string): string | undefined {
-    return (
-        UP_FIVE_STAR_POOL[name] ??
-        OFF_BANNER_FIVE_STAR_POOL[name] ??
-        FOUR_STAR_POOL[name]
-    );
-}
+// 卡池名单来自 data/banners.json（经 lib/characterCatalog.ts）。
+// 这里不再内嵌角色表，避免图鉴和可抽取池混在一起。
 
 // ==================== 日期工具 ====================
 
@@ -168,8 +138,8 @@ class SeededRNG {
         return this.seed / this.m;
     }
 
-    /** 从 Record 池中按键名等概率挑一个，尽量避免与 recent 重复 */
-    pickName(pool: string[], recent: Set<string>): string {
+    /** 从名单中按当前顺序等概率挑一个，尽量避免与 recent 重复 */
+    pickName(pool: readonly string[], recent: Set<string>): string {
         let name = pool[Math.floor(this.next() * pool.length)];
         if (recent.has(name) && pool.length > 1) {
             name = pool[Math.floor(this.next() * pool.length)];
@@ -181,7 +151,7 @@ class SeededRNG {
         return Math.floor(this.next() * (max - min + 1)) + min;
     }
 
-    pick<T>(array: T[]): T {
+    pick<T>(array: readonly T[]): T {
         return array[this.nextInt(0, array.length - 1)];
     }
 }
@@ -273,14 +243,14 @@ class SeededGachaSimulator {
         for (const result of results) {
             if (result.rarity === 5) {
                 if (result.isUp) {
-                    result.name = nameRng.pickName(Object.keys(UP_FIVE_STAR_POOL), recentUp);
+                    result.name = nameRng.pickName(LIMITED_FIVE_STAR_NAMES, recentUp);
                     recentUp.add(result.name);
                 } else {
-                    result.name = nameRng.pickName(Object.keys(OFF_BANNER_FIVE_STAR_POOL), recentOff);
+                    result.name = nameRng.pickName(STANDARD_FIVE_STAR_NAMES, recentOff);
                     recentOff.add(result.name);
                 }
             } else if (result.rarity === 4) {
-                result.name = nameRng.pickName(Object.keys(FOUR_STAR_POOL), recentFour);
+                result.name = nameRng.pickName(FOUR_STAR_NAMES, recentFour);
                 recentFour.add(result.name);
             }
             // 三星为武器，不命名

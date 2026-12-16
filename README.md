@@ -76,11 +76,22 @@
 ### 可用命令
 
 ```bash
-npm run dev      # 启动开发服务器
-npm run build    # 构建生产版本
-npm run start    # 启动生产服务器
-npm run lint     # 运行 ESLint 代码检查
+npm run dev                  # 启动开发服务器
+npm run build                # 构建生产版本
+npm run start                # 启动生产服务器
+npm run lint                 # 运行 ESLint 代码检查
+npm run validate:characters  # 校验角色图鉴、立绘映射与卡池引用
 ```
+
+### 角色数据怎么更新
+
+图鉴和可抽取卡池是分开的。图鉴里有的角色，不会自动进入模拟抽卡。
+
+1. 档案写在 `data/characters.json`：属性、武器、星级、体型、性别、地区、实装版本，以及中英文名。
+2. 新的实装版本先加进 `data/versions.json`。新的属性、武器、体型、性别或地区要同时改 `data/schema.json` 和 `lib/characterTypes.ts`，两边必须逐项一致。
+3. 立绘 slug 写在 `data/characterImages.json`。slug 由英文名生成：小写，空格换成连字符（`Xiangli Yao` → `xiangli-yao`）。文件放在 `public/characters/{slug}.png`；没有文件时界面用稀有度渐变，不要提交未压缩的大图。
+4. 只有真正能从唤取获得的角色，才按顺序写进 `data/banners.json` 的限定五星、常驻五星或四星名单。三个名单互斥。漂泊者和其他不可抽取角色不能写进去。名单顺序就是辅助随机流的点名顺序，不需要时不要重排。
+5. 运行 `npm run validate:characters`。概率、保底、每日 70 抽和种子算法不读这些档案字段。
 
 ## 📁 项目结构
 
@@ -98,8 +109,12 @@ wuthering-luck/
 │   ├── ROIAnalysis.tsx      # ROI 分析 + 玄学抽卡地点
 │   ├── ShareCard.tsx        # 分享卡片
 │   └── WaveDecoration.tsx   # 波浪装饰
+├── data/                    # 角色图鉴、立绘 slug、版本与可抽取卡池
 ├── lib/                     # 工具库
-│   └── dailyLuck.ts         # 核心逻辑：种子 RNG + 卡池 + 保底模拟
+│   ├── dailyLuck.ts         # 种子 RNG + 保底模拟（不内嵌角色表）
+│   └── characterCatalog.ts  # 把 data/ 接到抽卡展示名与立绘
+├── scripts/
+│   └── validate-characters.mjs
 ├── public/
 │   ├── bg.webp              # 压缩后的背景图
 │   └── characters/          # 角色立绘槽位（按 slug 投放 PNG）
@@ -215,11 +230,22 @@ Wuthering Waves Fortune Detector is a fun web application built with Next.js tha
 ### Available Commands
 
 ```bash
-npm run dev      # Start development server
-npm run build    # Build for production
-npm run start    # Start production server
-npm run lint     # Run ESLint code check
+npm run dev                  # Start development server
+npm run build                # Build for production
+npm run start                # Start production server
+npm run lint                 # Run ESLint code check
+npm run validate:characters  # Check character catalog, image slugs, and banner ids
 ```
+
+### Updating character data
+
+The encyclopedia and the pullable banners are separate files. A catalog entry is not pullable until it is listed in `data/banners.json`.
+
+1. Add the profile to `data/characters.json` (element, weapon, rarity, body type, gender, region, release version, Chinese and English names).
+2. Register a new release version in `data/versions.json` first. New enum values must be added to both `data/schema.json` and `lib/characterTypes.ts`.
+3. Map the portrait slug in `data/characterImages.json`. The slug is the English name in lowercase with spaces replaced by hyphens. Drop `public/characters/{slug}.png` if you have one; missing art falls back to the rarity gradient. Do not commit uncompressed binaries.
+4. Add a resonator to `data/banners.json` only when it can actually be convened. Limited 5-stars, standard 5-stars, and 4-stars are mutually exclusive. Rover and other non-pullable characters stay out of these lists. Array order is the auxiliary RNG name order.
+5. Run `npm run validate:characters`. Pity, rates, the daily 70 pulls, and the seed do not read these profile fields.
 
 ## 📁 Project Structure
 
@@ -236,8 +262,12 @@ wuthering-luck/
 │   ├── ROIAnalysis.tsx      # ROI analysis
 │   ├── ShareCard.tsx        # Share card
 │   └── WaveDecoration.tsx   # Wave decoration
+├── data/                    # Character catalog, portrait slugs, versions, pullable banners
 ├── lib/                     # Utility libraries
-│   └── dailyLuck.ts         # Core logic: seeded RNG + card pools + pity simulation
+│   ├── dailyLuck.ts         # Seeded RNG + pity simulation
+│   └── characterCatalog.ts  # Wires data/ into pull names and portraits
+├── scripts/
+│   └── validate-characters.mjs
 ├── public/
 │   ├── bg.webp              # Compressed background image
 │   └── characters/          # Character portrait slots (drop PNGs by slug)

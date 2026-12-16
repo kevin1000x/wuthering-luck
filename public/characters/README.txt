@@ -7,9 +7,10 @@
 
 例如：public/characters/jinhsi.png 显示今汐。
 
-slug 对照表见 lib/dailyLuck.ts 中的 UP_FIVE_STAR_POOL /
-OFF_BANNER_FIVE_STAR_POOL / FOUR_STAR_POOL（键为中文角色名，
-值为文件名 slug）。
+slug 对照表见 data/characterImages.json（角色 id → 文件名）。
+中文名、英文名与档案字段在 data/characters.json；
+可抽取名单在 data/banners.json，图鉴里的角色不会自动进入卡池。
+改完数据后运行 npm run validate:characters。
 
 要求：
 - 建议 240x320 以上的竖版 PNG，人物头部居中偏上
