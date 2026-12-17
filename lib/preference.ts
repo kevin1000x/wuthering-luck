@@ -1,11 +1,22 @@
 /**
- * 本命与偏好标签。只读写 localStorage，不参与每日运势种子。
- * 对比配对用单独的盐和随机流，不会推进 lib/dailyLuck.ts 的 LCG。
- * 读回的数据先做结构校验，展示时只使用图鉴里的名字，避免把存储字符串直接渲染。
+ * 本命画像只读写 localStorage，不参与每日运势种子。
+ * 标签、亲和度和一致率在读回时按图鉴重算，存储里的标签字符串一律不用。
+ * 对比选题在 preferenceModel.ts，使用单独的岭回归后验，不推进运势 LCG。
  */
 
-import { CHARACTERS, getCharacterById } from '@/lib/characterCatalog';
-import type { CharacterProfile, Gender } from '@/lib/characterTypes';
+import { getCharacterById } from '@/lib/characterCatalog';
+import type { Gender } from '@/lib/characterTypes';
+import {
+    fitPreference,
+    traitValue,
+    type ChoiceConsistency,
+    type PreferenceTag,
+    type TagKind,
+    type TraitAffinity,
+} from '@/lib/preferenceModel';
+
+export type { ChoiceConsistency, PreferenceTag, TagKind, TraitAffinity };
+export { traitValue };
 
 export const PREFERENCE_STORAGE_KEY = 'ww-luck-preference-v1';
 export const PREFERENCE_EVENT = 'ww-preference-updated';
@@ -14,18 +25,9 @@ export const FAVORITE_COUNT = 3;
 export const MIN_COMPARISONS = 5;
 export const MAX_COMPARISONS = 10;
 
-const PAIR_SALT = 'ww_preference_pairs_v1';
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export type TagKind = 'element' | 'weapon' | 'bodyType' | 'region' | 'gender';
 export type ProfileDepth = 'preliminary' | 'initial';
-
-export interface PreferenceTag {
-    kind: TagKind;
-    value: string;
-    /** 本命加权与对比胜出的次数。只说明归纳来源，不是置信度。 */
-    picks: number;
-}
 
 export interface StoredComparison {
     leftId: string;
@@ -38,6 +40,8 @@ export interface PreferenceProfile {
     favoriteIds: readonly [string, string, string];
     comparisons: readonly StoredComparison[];
     tags: readonly PreferenceTag[];
+    affinities: readonly TraitAffinity[];
+    consistency: ChoiceConsistency;
     depth: ProfileDepth;
     updatedAt: number;
 }
@@ -47,19 +51,19 @@ export interface PreferenceState {
     skipped: boolean;
 }
 
+export interface SanitizedPreference {
+    favoriteIds: [string, string, string];
+    comparisons: StoredComparison[];
+    updatedAt: number;
+}
+
 interface StoredPreference {
     version: 1;
     skipped: boolean;
-    profile: {
-        favoriteIds: [string, string, string];
-        comparisons: StoredComparison[];
-        updatedAt: number;
-    } | null;
+    profile: SanitizedPreference | null;
 }
 
 const EMPTY_STATE: PreferenceState = { profile: null, skipped: false };
-
-const TAG_KINDS: readonly TagKind[] = ['element', 'weapon', 'bodyType', 'region', 'gender'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -67,46 +71,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isCatalogId(value: unknown): value is string {
     return typeof value === 'string' && ID_PATTERN.test(value) && getCharacterById(value) !== undefined;
-}
-
-/** FNV-1a。与运势用的 djb2 变体不是同一条哈希。 */
-function hash32(input: string): number {
-    let hash = 0x811c9dc5;
-    for (let i = 0; i < input.length; i++) {
-        hash ^= input.charCodeAt(i);
-        hash = Math.imul(hash, 0x01000193);
-    }
-    return hash >>> 0;
-}
-
-/** mulberry32。只服务偏好配对，不读取、不推进运势随机流。 */
-function mulberry32(seed: number): () => number {
-    let state = seed >>> 0;
-    return () => {
-        state = (state + 0x6d2b79f5) | 0;
-        let t = Math.imul(state ^ (state >>> 15), 1 | state);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
-export function traitValue(character: CharacterProfile, kind: TagKind): string {
-    switch (kind) {
-        case 'element':
-            return character.element;
-        case 'weapon':
-            return character.weapon;
-        case 'bodyType':
-            return character.bodyType;
-        case 'region':
-            return character.region;
-        case 'gender':
-            return character.gender;
-        default: {
-            const exhaustive: never = kind;
-            return exhaustive;
-        }
-    }
 }
 
 function genderPhrase(value: Gender): string {
@@ -135,6 +99,8 @@ export function tagLabel(tag: PreferenceTag): string {
         case 'gender':
             if (tag.value === '女' || tag.value === '男') return genderPhrase(tag.value);
             return '性别偏好';
+        case 'rarity':
+            return `偏爱${tag.value}`;
         default: {
             const exhaustive: never = tag.kind;
             return exhaustive;
@@ -145,9 +111,9 @@ export function tagLabel(tag: PreferenceTag): string {
 export function depthSentence(profile: PreferenceProfile): string {
     switch (profile.depth) {
         case 'preliminary':
-            return `初步画像：已选 3 位本命，对比 ${profile.comparisons.length} 组，不足 ${MIN_COMPARISONS} 组，不代表统计置信。`;
+            return `初步画像：已选 3 位本命，对比 ${profile.comparisons.length} 组，不足 ${MIN_COMPARISONS} 组。系数向本命先验收缩，不代表统计置信。`;
         case 'initial':
-            return `初始偏好：来自 ${profile.comparisons.length} 组对比的标签归纳，不是统计模型，没有置信度。`;
+            return `初始偏好：${profile.comparisons.length} 组独立对比的岭回归最大后验。没有置信区间，没有置信度。`;
         default: {
             const exhaustive: never = profile.depth;
             return exhaustive;
@@ -155,54 +121,48 @@ export function depthSentence(profile: PreferenceProfile): string {
     }
 }
 
-/**
- * 由本命和对比胜出者归纳标签。
- * 不足 5 组时，至少要有两位本命属性相同才贴标签，避免一次点击被说成偏好。
- * 这里没有 MAP、信息增益或回归，只取每一类里唯一的领先项。
- */
+export function consistencySentence(profile: PreferenceProfile): string {
+    const { agreed, total } = profile.consistency;
+    if (total <= 0) return '还没有对比，算不出选择一致率。';
+    const count = `留一一致 ${agreed}/${total} 组`;
+    switch (profile.depth) {
+        case 'preliminary':
+            return `${count}。样本不足 ${MIN_COMPARISONS} 组，这个数字不稳定，不代表统计置信。`;
+        case 'initial':
+            return `${count}。它只说明这些选择和模型是否自洽，没有置信度。`;
+        default: {
+            const exhaustive: never = profile.depth;
+            return exhaustive;
+        }
+    }
+}
+
 export function derivePreferenceTags(
     favoriteIds: readonly string[],
     comparisons: readonly StoredComparison[],
 ): PreferenceTag[] {
-    const minWeight = comparisons.length >= MIN_COMPARISONS ? 3 : 4;
-    const tags: PreferenceTag[] = [];
-
-    for (const kind of TAG_KINDS) {
-        const weights = new Map<string, number>();
-        const add = (id: string, amount: number) => {
-            const character = getCharacterById(id);
-            if (!character) return;
-            const value = traitValue(character, kind);
-            weights.set(value, (weights.get(value) ?? 0) + amount);
-        };
-        for (const id of favoriteIds) add(id, 2);
-        for (const comparison of comparisons) add(comparison.chosenId, 1);
-
-        let bestValue = '';
-        let bestWeight = 0;
-        let tied = false;
-        weights.forEach((weight, value) => {
-            if (weight > bestWeight) {
-                bestValue = value;
-                bestWeight = weight;
-                tied = false;
-            } else if (weight === bestWeight) {
-                tied = true;
-            }
-        });
-        if (!tied && bestValue && bestWeight >= minWeight) {
-            tags.push({ kind, value: bestValue, picks: bestWeight });
-        }
-    }
-
-    return tags;
+    return [...fitPreference(favoriteIds, comparisons).tags];
 }
 
-function profileDepth(comparisonCount: number): ProfileDepth {
-    return comparisonCount >= MIN_COMPARISONS ? 'initial' : 'preliminary';
+export function materializeProfile(
+    favoriteIds: readonly [string, string, string],
+    comparisons: readonly StoredComparison[],
+    updatedAt: number,
+): PreferenceProfile {
+    const fit = fitPreference(favoriteIds, comparisons);
+    return {
+        version: 1,
+        favoriteIds,
+        comparisons,
+        tags: fit.tags,
+        affinities: fit.affinities,
+        consistency: fit.consistency,
+        depth: comparisons.length >= MIN_COMPARISONS ? 'initial' : 'preliminary',
+        updatedAt,
+    };
 }
 
-function cleanComparisons(value: unknown): StoredComparison[] {
+export function cleanComparisons(value: unknown): StoredComparison[] {
     if (!Array.isArray(value)) return [];
     const cleaned: StoredComparison[] = [];
     for (const item of value) {
@@ -217,7 +177,7 @@ function cleanComparisons(value: unknown): StoredComparison[] {
     return cleaned;
 }
 
-function cleanFavoriteIds(value: unknown): [string, string, string] | null {
+export function cleanFavoriteIds(value: unknown): [string, string, string] | null {
     if (!Array.isArray(value) || value.length !== FAVORITE_COUNT) return null;
     if (!value.every(isCatalogId)) return null;
     const ids = [value[0], value[1], value[2]];
@@ -225,37 +185,38 @@ function cleanFavoriteIds(value: unknown): [string, string, string] | null {
     return [ids[0], ids[1], ids[2]];
 }
 
-function toPublicProfile(stored: NonNullable<StoredPreference['profile']>): PreferenceProfile {
-    const comparisons = stored.comparisons;
+function finiteTime(value: unknown): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+/** 本地档案和分享正文共用。不读取标签、亲和度或其他附加字段。 */
+export function sanitizePreferenceBody(value: unknown): SanitizedPreference | null {
+    if (!isRecord(value)) return null;
+    const favoriteIds = cleanFavoriteIds(value.favoriteIds);
+    if (!favoriteIds) return null;
     return {
-        version: 1,
-        favoriteIds: stored.favoriteIds,
-        comparisons,
-        tags: derivePreferenceTags(stored.favoriteIds, comparisons),
-        depth: profileDepth(comparisons.length),
-        updatedAt: stored.updatedAt,
+        favoriteIds,
+        comparisons: cleanComparisons(value.comparisons),
+        updatedAt: finiteTime(value.updatedAt),
     };
+}
+
+/** 分享码和导入 JSON。版本必须是 1，多余字段会被丢掉。 */
+export function sanitizePreferenceInput(value: unknown): SanitizedPreference | null {
+    if (!isRecord(value) || value.version !== 1) return null;
+    return sanitizePreferenceBody(value);
+}
+
+function toPublicProfile(stored: SanitizedPreference): PreferenceProfile {
+    return materializeProfile(stored.favoriteIds, stored.comparisons, stored.updatedAt);
 }
 
 function normalizeStored(value: unknown): PreferenceState | null {
     if (!isRecord(value) || value.version !== 1 || typeof value.skipped !== 'boolean') return null;
-    if (value.profile === null) {
-        return { profile: null, skipped: value.skipped };
-    }
-    if (!isRecord(value.profile)) return null;
-    const favoriteIds = cleanFavoriteIds(value.profile.favoriteIds);
-    if (!favoriteIds) return null;
-    const updatedAt = typeof value.profile.updatedAt === 'number' && Number.isFinite(value.profile.updatedAt)
-        ? value.profile.updatedAt
-        : 0;
-    return {
-        skipped: value.skipped,
-        profile: toPublicProfile({
-            favoriteIds,
-            comparisons: cleanComparisons(value.profile.comparisons),
-            updatedAt,
-        }),
-    };
+    if (value.profile === null) return { profile: null, skipped: value.skipped };
+    const sanitized = sanitizePreferenceBody(value.profile);
+    if (!sanitized) return null;
+    return { skipped: value.skipped, profile: toPublicProfile(sanitized) };
 }
 
 function readStored(): PreferenceState | null {
@@ -320,7 +281,11 @@ export function skipPreference(): boolean {
         skipped: true,
         profile: current.profile
             ? {
-                favoriteIds: [current.profile.favoriteIds[0], current.profile.favoriteIds[1], current.profile.favoriteIds[2]],
+                favoriteIds: [
+                    current.profile.favoriteIds[0],
+                    current.profile.favoriteIds[1],
+                    current.profile.favoriteIds[2],
+                ],
                 comparisons: [...current.profile.comparisons],
                 updatedAt: current.profile.updatedAt,
             }
@@ -330,28 +295,4 @@ export function skipPreference(): boolean {
 
 export function clearPreference(): boolean {
     return writeStored({ version: 1, skipped: false, profile: null });
-}
-
-/**
- * 预先生成最多 10 组不重复配对。
- * 配对在全图鉴里均匀抽取，不按信息增益挑人；同一组本命得到同一组顺序。
- */
-export function buildComparisonPairs(favoriteIds: readonly string[]): [string, string][] {
-    const ids = CHARACTERS.map((character) => character.id);
-    if (ids.length < 2) return [];
-    const rng = mulberry32(hash32(`${PAIR_SALT}|${favoriteIds.join(',')}`));
-    const pairs: [string, string][] = [];
-    const seen = new Set<string>();
-    let guard = 0;
-    while (pairs.length < MAX_COMPARISONS && guard < 400) {
-        guard += 1;
-        const left = ids[Math.floor(rng() * ids.length)];
-        const right = ids[Math.floor(rng() * ids.length)];
-        if (left === right) continue;
-        const key = left < right ? `${left}|${right}` : `${right}|${left}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        pairs.push([left, right]);
-    }
-    return pairs;
 }

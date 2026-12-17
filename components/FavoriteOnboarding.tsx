@@ -10,8 +10,8 @@ import {
     FAVORITE_COUNT,
     MAX_COMPARISONS,
     MIN_COMPARISONS,
-    buildComparisonPairs,
     clearPreference,
+    consistencySentence,
     depthSentence,
     loadPreference,
     savePreferenceProfile,
@@ -20,6 +20,7 @@ import {
     type PreferenceProfile,
     type StoredComparison,
 } from '@/lib/preference';
+import { selectNextPair } from '@/lib/preferenceModel';
 
 type ElementFilter = '全部' | WutheringElement;
 type WizardStep = 'pick' | 'compare' | 'done';
@@ -154,7 +155,7 @@ function CompareStep({
     onSave,
     onBack,
 }: {
-    pair: readonly [string, string] | undefined;
+    pair: readonly [string, string] | null;
     index: number;
     total: number;
     choiceCount: number;
@@ -179,10 +180,10 @@ function CompareStep({
     }
     return (
         <div>
-            <p className="text-sm text-white/60 leading-relaxed mb-1">
-                第 {index} / {total} 组。满 {MIN_COMPARISONS} 组可以生成初始标签；不够就只保存初步画像。
+            <p className="text-sm text-white/60 leading-relaxed mb-1" aria-live="polite">
+                第 {index} 组，最多 {total} 组。下一组按期望信息增益挑选。满 {MIN_COMPARISONS} 组可以保存初始偏好；不够就只保存初步画像，不代表统计置信。
             </p>
-            <p className="text-xs text-white/45 mb-4">对比只归纳标签，不改变今日运势和七十连，也不是统计模型。</p>
+            <p className="text-xs text-white/45 mb-4">对比不改变今日运势和七十连。</p>
             <div className="grid grid-cols-2 gap-3">
                 {pair.map((id) => {
                     const character = getCharacterById(id);
@@ -238,7 +239,8 @@ function DoneStep({
 }) {
     return (
         <div>
-            <p className="text-sm text-white/70 leading-relaxed mb-4">{depthSentence(saved)}</p>
+            <p className="text-sm text-white/70 leading-relaxed mb-2">{depthSentence(saved)}</p>
+            <p className="text-sm text-white/60 leading-relaxed mb-4">{consistencySentence(saved)}</p>
             <ol className="space-y-2 mb-4">
                 {saved.favoriteIds.map((id, index) => {
                     const character = getCharacterById(id);
@@ -253,13 +255,13 @@ function DoneStep({
                 })}
             </ol>
             {saved.tags.length === 0 ? (
-                <p className="text-sm text-white/60 mb-4">这几位的属性没有形成明显多数，所以还没有偏好标签。</p>
+                <p className="text-sm text-white/60 mb-4">没有亲和度越过显示阈值，所以还没有偏好标签。</p>
             ) : (
                 <ul className="flex flex-wrap gap-2 mb-4">
                     {saved.tags.map((tag) => (
                         <li
                             key={`${tag.kind}-${tag.value}`}
-                            title={`归纳自选择次数 ${tag.picks}，不是置信度`}
+                            title={`岭回归系数 ${tag.affinity.toFixed(2)}，不是置信度`}
                             className="px-3 py-2 text-sm text-white/80 border border-ww-gold/40"
                         >
                             {tagLabel(tag)}
@@ -267,6 +269,7 @@ function DoneStep({
                     ))}
                 </ul>
             )}
+            <p className="text-sm text-white/55 mb-4">完整的属性、武器、地区和稀有度条形在结果页的偏好亲和里。</p>
             <div className="flex flex-wrap gap-2">
                 <button
                     type="button"
@@ -308,9 +311,9 @@ function FavoriteWizard({ onClose }: { onClose: () => void }) {
     const [saveError, setSaveError] = useState('');
     const [hadProfile] = useState(() => loadPreference().profile !== null);
 
-    const pairs = useMemo(
-        () => (selected.length === FAVORITE_COUNT ? buildComparisonPairs(selected) : []),
-        [selected],
+    const pair = useMemo(
+        () => (selected.length === FAVORITE_COUNT ? selectNextPair(selected, choices) : null),
+        [selected, choices],
     );
     const filtered = useMemo(() => {
         const keyword = query.trim();
@@ -366,17 +369,15 @@ function FavoriteWizard({ onClose }: { onClose: () => void }) {
     };
 
     const choose = (chosenId: string) => {
-        const pair = pairs[choices.length];
         if (!pair) return;
+        if (chosenId !== pair[0] && chosenId !== pair[1]) return;
         const next = [...choices, { leftId: pair[0], rightId: pair[1], chosenId }];
-        if (next.length >= MAX_COMPARISONS || next.length >= pairs.length) {
+        if (next.length >= MAX_COMPARISONS) {
             commit(selected, next);
             return;
         }
         setChoices(next);
     };
-
-    const pair = pairs[choices.length];
     const title = step === 'pick'
         ? '选择三位本命'
         : step === 'compare'
@@ -417,7 +418,10 @@ function FavoriteWizard({ onClose }: { onClose: () => void }) {
                         selected={selected}
                         onToggle={toggle}
                         saveError={saveError}
-                        onCompare={() => setStep('compare')}
+                        onCompare={() => {
+                            setChoices([]);
+                            setStep('compare');
+                        }}
                         onSave={() => commit(selected, [])}
                     />
                 )}
@@ -426,7 +430,7 @@ function FavoriteWizard({ onClose }: { onClose: () => void }) {
                     <CompareStep
                         pair={pair}
                         index={choices.length + 1}
-                        total={Math.min(pairs.length, MAX_COMPARISONS)}
+                        total={MAX_COMPARISONS}
                         choiceCount={choices.length}
                         saveError={saveError}
                         onChoose={choose}

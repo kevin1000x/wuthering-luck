@@ -35,9 +35,11 @@ components/         展示组件，全部 'use client'
 lib/dailyLuck.ts    运势种子、LCG、保底抽卡。只从 gachaRoster 取点名，个性化代码不得 import 它来改随机流
 lib/gachaRoster.ts  抽卡点名与立绘 slug。不带图鉴标签，也不跑校验器
 lib/characterCatalog.ts 按需读 data/characters.json 的标签。不把校验器打进浏览器包
-lib/preference.ts   本命 localStorage。读回先做结构校验，展示只用图鉴名字
+lib/preference.ts   本命 localStorage。读回先做结构校验，标签在读回时重算
+lib/preferenceModel.ts 成对选择的岭回归最大后验、期望信息增益选题。不碰运势 RNG
+lib/compat.ts       分享码、JSON、共同本命和双人运势。不建账号
 lib/destiny.ts      命定共鸣者、心愿对照、签文。独立盐，不推进运势 RNG
-lib/posters.ts      每日运势签、本命角色海报。年度报告预留 annual-resonator
+lib/posters.ts      每日运势签、本命角色海报、双人运势海报。年度报告预留 annual-resonator
 data/               角色图鉴、立绘 slug、版本与可抽取卡池（与概率/保底分离）
 ```
 

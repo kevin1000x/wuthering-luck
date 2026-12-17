@@ -40,10 +40,12 @@ test('命定推演不会改掉同一 UID 与日期的运势', () => {
 });
 
 test('个性化模块不引用运势随机流', () => {
-    for (const file of ['lib/preference.ts', 'lib/destiny.ts', 'lib/posters.ts', 'lib/fortuneTier.ts']) {
+    for (const file of ['lib/preference.ts', 'lib/preferenceModel.ts', 'lib/destiny.ts', 'lib/posters.ts', 'lib/fortuneTier.ts']) {
         const source = readFileSync(join(process.cwd(), file), 'utf8');
         assert.equal(/from ['"]@\/lib\/dailyLuck['"]/.test(source), false, file);
         assert.equal(/from ['"]\.\/dailyLuck['"]/.test(source), false, file);
+        assert.equal(source.includes('characterRules'), false, file);
+        assert.equal(source.includes('validateCharacterData'), false, file);
     }
 });
 

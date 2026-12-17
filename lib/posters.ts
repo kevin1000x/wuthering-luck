@@ -27,6 +27,13 @@ export const POSTER_TEMPLATES = [
         width: 900,
         height: 1280,
     },
+    {
+        id: 'friend-compat',
+        title: '双人运势海报',
+        description: '双方今日运势、共同本命与亲和重叠',
+        width: 900,
+        height: 1280,
+    },
 ] as const;
 
 export type PosterTemplateId = (typeof POSTER_TEMPLATES)[number]['id'];
@@ -43,6 +50,16 @@ export interface PosterProfile {
     comparisonCount: number;
     favorites: readonly PosterFavorite[];
     tagLabels: readonly string[];
+}
+
+export interface PosterFriend {
+    uid: string;
+    luckScore: number;
+    luckLevel: string;
+    luckyElement: string;
+    favoriteNames: readonly string[];
+    sharedFavoriteNames: readonly string[];
+    overlapNote: string;
 }
 
 export interface PosterInput {
@@ -66,6 +83,7 @@ export interface PosterInput {
     destinedWeapon: string;
     destinedRegion: string;
     profile: PosterProfile | null;
+    friend: PosterFriend | null;
 }
 
 const FONT = '"PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif';
@@ -103,6 +121,8 @@ export function posterSize(id: PosterTemplateId): { width: number; height: numbe
             return { width: 750, height: 1200 };
         case 'favorite-cast':
             return { width: 900, height: 1280 };
+        case 'friend-compat':
+            return { width: 900, height: 1280 };
         default: {
             const exhaustive: never = id;
             return exhaustive;
@@ -116,6 +136,8 @@ export function posterFilename(id: PosterTemplateId, date: string): string {
             return `每日运势签_${date}.png`;
         case 'favorite-cast':
             return `本命角色海报_${date}.png`;
+        case 'friend-compat':
+            return `双人运势_${date}.png`;
         default: {
             const exhaustive: never = id;
             return exhaustive;
@@ -305,9 +327,9 @@ function drawDailyFortune(ctx: CanvasRenderingContext2D, input: PosterInput) {
         : input.historyDelta > 0
             ? `较昨日 +${input.historyDelta}`
             : `较昨日 ${input.historyDelta}`;
-    ctx.fillText(`近 30 日均分 ${input.historyAvg} · ${delta}`, 56, 1104);
-    ctx.fillText('同一 UID 同一天，运势与七十连不变', 56, 1130);
-    ctx.fillText(input.depthNote.slice(0, 42), 56, 1156);
+    ctx.fillText(`近 30 日均分 ${input.historyAvg} · ${delta}`, 56, 1088);
+    ctx.fillText('同一 UID 同一天，运势与七十连不变', 56, 1116);
+    drawWrapped(ctx, input.depthNote, 56, 1144, width - 112, 24, 2);
 }
 
 function drawFavoriteCast(ctx: CanvasRenderingContext2D, input: PosterInput) {
@@ -415,6 +437,105 @@ function drawFavoriteCast(ctx: CanvasRenderingContext2D, input: PosterInput) {
     ctx.fillText('本命只存在这台设备 · 不改变运势分数和七十连', 56, 1204);
 }
 
+function drawScoreSide(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    title: string,
+    uid: string,
+    score: number,
+    level: string,
+    element: string,
+) {
+    panel(ctx, x, y, 380, 280);
+    ctx.fillStyle = FAINT;
+    ctx.font = `500 16px ${FONT}`;
+    ctx.fillText(title, x + 24, y + 24);
+    ctx.fillStyle = MUTED;
+    ctx.font = `500 18px ${FONT}`;
+    ctx.fillText(`UID ${uid}`, x + 24, y + 52);
+    ctx.fillStyle = tierHex(fortuneTier(score));
+    ctx.font = `700 84px ${FONT}`;
+    ctx.fillText(String(score), x + 24, y + 88);
+    ctx.fillStyle = TEXT;
+    ctx.font = `600 22px ${FONT}`;
+    ctx.fillText(level, x + 24, y + 186);
+    ctx.fillStyle = MUTED;
+    ctx.font = `500 20px ${FONT}`;
+    ctx.fillText(`幸运属性 ${element}`, x + 24, y + 224);
+}
+
+function drawFriendCompat(ctx: CanvasRenderingContext2D, input: PosterInput) {
+    const width = 900;
+    fillBackground(ctx, width, 1280);
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = GOLD;
+    ctx.font = `500 18px ${FONT}`;
+    ctx.fillText('鸣潮运势', 56, 56);
+    ctx.fillStyle = TEXT;
+    ctx.font = `700 48px ${FONT}`;
+    ctx.fillText('双人运势', 56, 86);
+    ctx.fillStyle = MUTED;
+    ctx.font = `500 20px ${FONT}`;
+    ctx.fillText(input.date, 56, 148);
+    hairline(ctx, 56, 196, width - 112);
+
+    if (!input.friend) {
+        panel(ctx, 56, 230, width - 112, 220);
+        ctx.fillStyle = TEXT;
+        ctx.font = `600 28px ${FONT}`;
+        ctx.fillText('还没有读入好友', 84, 280);
+        ctx.fillStyle = BODY;
+        ctx.font = `500 22px ${FONT}`;
+        drawWrapped(ctx, '读入分享码并填写对方 UID 之后，这里才会写上两份今日运势和共同本命。不会编造对方的角色。', 84, 340, width - 168, 34, 3);
+        return;
+    }
+
+    drawScoreSide(ctx, 56, 230, '我', input.uid, input.luckScore, input.luckLevel, input.luckyElement);
+    drawScoreSide(
+        ctx,
+        464,
+        230,
+        '好友',
+        input.friend.uid,
+        input.friend.luckScore,
+        input.friend.luckLevel,
+        input.friend.luckyElement,
+    );
+
+    ctx.fillStyle = MUTED;
+    ctx.font = `500 16px ${FONT}`;
+    ctx.fillText('共同本命', 56, 540);
+    const shared = input.friend.sharedFavoriteNames;
+    ctx.fillStyle = TEXT;
+    ctx.font = `600 28px ${FONT}`;
+    const sharedText = shared.length > 0 ? shared.join('、') : '没有共同本命';
+    drawWrapped(ctx, sharedText, 56, 572, width - 112, 36, 2);
+
+    ctx.fillStyle = MUTED;
+    ctx.font = `500 16px ${FONT}`;
+    ctx.fillText('好友本命', 56, 660);
+    ctx.fillStyle = BODY;
+    ctx.font = `500 22px ${FONT}`;
+    const friendNames = input.friend.favoriteNames.length > 0
+        ? input.friend.favoriteNames.join('、')
+        : '这份分享码没有可用的本命名单';
+    drawWrapped(ctx, friendNames, 56, 692, width - 112, 32, 2);
+
+    panel(ctx, 56, 780, width - 112, 280);
+    ctx.fillStyle = FAINT;
+    ctx.font = `500 16px ${FONT}`;
+    ctx.fillText('重叠说明', 80, 804);
+    ctx.fillStyle = BODY;
+    ctx.font = `500 24px ${FONT}`;
+    drawWrapped(ctx, input.friend.overlapNote, 80, 844, width - 160, 36, 5);
+
+    ctx.fillStyle = FAINT;
+    ctx.font = `500 18px ${FONT}`;
+    drawWrapped(ctx, '只在这台设备上临时计算。没有账号，不上传。余弦不是匹配置信度。同一 UID 同一天，运势和七十连不变。', 56, 1100, width - 112, 28, 3);
+}
+
 function drawPoster(ctx: CanvasRenderingContext2D, id: PosterTemplateId, input: PosterInput) {
     switch (id) {
         case 'daily-fortune':
@@ -422,6 +543,9 @@ function drawPoster(ctx: CanvasRenderingContext2D, id: PosterTemplateId, input: 
             return;
         case 'favorite-cast':
             drawFavoriteCast(ctx, input);
+            return;
+        case 'friend-compat':
+            drawFriendCompat(ctx, input);
             return;
         default: {
             const exhaustive: never = id;

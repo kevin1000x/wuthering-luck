@@ -12,6 +12,7 @@ import {
     traitValue,
     type PreferenceProfile,
 } from '@/lib/preference';
+import { characterUtility } from '@/lib/preferenceModel';
 
 const PICK_SALT = 'ww_destined_resonator_v1';
 const COPY_SALT = 'ww_destiny_copy_v1';
@@ -98,10 +99,8 @@ function destinyWeight(
     if (character.element === luckyElement) weight += 6;
     if (!profile) return weight;
     weight += favoriteBonus(profile.favoriteIds.indexOf(character.id));
-    for (const tag of profile.tags) {
-        if (traitValue(character, tag.kind) === tag.value) weight += 4;
-    }
-    return weight;
+    weight += characterUtility(profile.affinities, character);
+    return weight < 0.25 ? 0.25 : weight;
 }
 
 function pickWeighted(profile: PreferenceProfile | null, luckyElement: WutheringElement, rng: () => number): CharacterProfile {
@@ -195,7 +194,7 @@ function storyFor(
     const caveat = profile
         ? profile.depth === 'preliminary'
             ? '这是初步画像下的签文，不代表统计置信。'
-            : '这是初始偏好标签下的签文，不是统计模型。'
+            : '这是岭回归最大后验下的签文，没有置信度。'
         : '尚未设置本命，这一句只按幸运属性挑人。';
     return `${templates[index]}${hitLine}${caveat}`;
 }

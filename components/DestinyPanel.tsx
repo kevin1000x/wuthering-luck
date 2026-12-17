@@ -2,13 +2,14 @@
 
 import { useMemo } from 'react';
 import CharacterMark from '@/components/CharacterMark';
+import AffinityChart from '@/components/AffinityChart';
 import PosterActions from '@/components/PosterActions';
 import { elementIcons } from '@/components/elementVisuals';
 import { getCharacterById, isPullableCharacterName } from '@/lib/characterCatalog';
 import { alignmentTitle, type DestinyReading } from '@/lib/destiny';
 import { fortuneTier, type FortuneTier } from '@/lib/fortuneTier';
 import type { PosterInput } from '@/lib/posters';
-import { skipPreference, type PreferenceProfile } from '@/lib/preference';
+import { consistencySentence, skipPreference, type PreferenceProfile } from '@/lib/preference';
 
 interface DestinyPanelProps {
     ready: boolean;
@@ -164,6 +165,14 @@ export default function DestinyPanel({
                             {reading.depthNote}
                         </p>
 
+                        {profile && (
+                            <div className="border-t border-[color:var(--gold-hair)] pt-4">
+                                <p className="text-white/45 text-xs font-display tracking-[0.16em] mb-2">偏好亲和</p>
+                                <p className="text-sm text-white/60 leading-relaxed mb-3">{consistencySentence(profile)}</p>
+                                <AffinityChart affinities={profile.affinities} depth={profile.depth} />
+                            </div>
+                        )}
+
                         {posterInput && <PosterActions input={posterInput} />}
 
                         <div className="flex flex-wrap items-center gap-2">
@@ -174,6 +183,12 @@ export default function DestinyPanel({
                             >
                                 {profile ? '修改本命' : '选择本命角色'}
                             </button>
+                            <a
+                                href="#friend-compat"
+                                className="inline-flex items-center min-h-11 px-4 text-sm font-display text-white/60 border border-white/15 hover:text-ww-gold"
+                            >
+                                好友兼容
+                            </a>
                             {!profile && !skipped && (
                                 <button
                                     type="button"

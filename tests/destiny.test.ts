@@ -2,20 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHARACTERS } from '../lib/characterCatalog';
 import { buildDestinyReading, findWishlistHits } from '../lib/destiny';
-import { derivePreferenceTags, type PreferenceProfile, type StoredComparison } from '../lib/preference';
+import { materializeProfile, type StoredComparison } from '../lib/preference';
 
-function profile(depthComparisons: number): PreferenceProfile {
+function profile(depthComparisons: number) {
     const ids: [string, string, string] = [CHARACTERS[0].id, CHARACTERS[1].id, CHARACTERS[2].id];
     const pair: StoredComparison = { leftId: ids[0], rightId: ids[1], chosenId: ids[0] };
     const comparisons = Array.from({ length: depthComparisons }, () => pair);
-    return {
-        version: 1,
-        favoriteIds: ids,
-        comparisons,
-        tags: derivePreferenceTags(ids, comparisons),
-        depth: depthComparisons >= 5 ? 'initial' : 'preliminary',
-        updatedAt: 1,
-    };
+    return materializeProfile(ids, comparisons, 1);
 }
 
 test('心愿只按本命角色名对照已有抽卡结果', () => {
@@ -63,7 +56,8 @@ test('同一 UID 和日期的命定结果稳定，签文不声称统计置信', 
     assert.match(first.trendNote, /今天 70 分/);
 
     const initial = buildDestinyReading({ ...input, profile: profile(5) });
-    assert.match(initial.story, /不是统计模型/);
+    assert.match(initial.story, /最大后验/);
+    assert.match(initial.story, /没有置信度/);
     assert.equal(initial.depthNote.includes('%'), false);
 
     const plain = buildDestinyReading({ ...input, profile: null, pulls: input.pulls });

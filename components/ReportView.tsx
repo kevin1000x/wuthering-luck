@@ -17,6 +17,7 @@ import CompareCard from '@/components/CompareCard';
 import HistoryHeatmap from '@/components/HistoryHeatmap';
 import DestinyPanel from '@/components/DestinyPanel';
 import FavoriteOnboarding from '@/components/FavoriteOnboarding';
+import FriendCompat from '@/components/FriendCompat';
 import WaveDecoration from '@/components/WaveDecoration';
 import Navbar from '@/components/Navbar';
 import { usePreference } from '@/components/usePreference';
@@ -137,6 +138,7 @@ export default function ReportView() {
                     tagLabels: profile.tags.map((tag) => tagLabel(tag)),
                 }
                 : null,
+            friend: null,
         };
     }, [fortune, reading, profile, trendData, historySummary]);
 
@@ -303,6 +305,13 @@ export default function ReportView() {
 
                     {/* 05 历史规律 */}
                     <HistoryHeatmap uid={fortune.userId} />
+
+                    <FriendCompat
+                        ready={preferenceReady}
+                        profile={profile}
+                        mine={fortune}
+                        posterInput={posterInput}
+                    />
 
                     {/* 数据信息 */}
                     <footer className="text-center text-white/40 text-sm pt-8">

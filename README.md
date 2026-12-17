@@ -18,7 +18,8 @@
 - **模拟抽卡**: 70 连抽卡模拟，命中结果带角色名称与立绘展示（不消耗真实资源）
 - **运势趋势图**: 显示过去 2 天、今天和未来 4 天的运势走势
 - **ROI 分析**: 根据运势分数评估今日抽卡的投资回报率建议
-- **可选本命**: 本地选择 3 位角色，并可做 5–10 组对比。不上传，不改变运势和七十连
+- **可选本命**: 本地选择 3 位角色，并按期望信息增益做最多 10 组对比。亲和度是岭回归最大后验，不足 5 组不代表统计置信。不上传，不改变运势和七十连
+- **好友兼容**: 分享码或 JSON 在本机导入导出，对照共同本命、两份今日运势和双人海报。没有账号
 
 ### 🎨 界面特色
 - 深色主题配合游戏《鸣潮》风格
@@ -39,7 +40,7 @@
 - **样式**: [Tailwind CSS](https://tailwindcss.com/)
 - **图表**: [Recharts](https://recharts.org/)
 - **图标**: [Lucide React](https://lucide.dev/)
-- **海报**: Canvas 2D（每日运势签、本命角色海报）
+- **海报**: Canvas 2D（每日运势签、本命角色海报、双人运势海报）
 - **部署**: [Vercel](https://vercel.com/)
 
 ## 📦 本地开发
@@ -115,7 +116,9 @@ wuthering-luck/
 │   ├── dailyLuck.ts         # 种子 RNG + 保底模拟（不内嵌角色表）
 │   ├── gachaRoster.ts       # 抽卡点名与立绘 slug（不带图鉴标签）
 │   ├── characterCatalog.ts  # 按需读取图鉴标签，不打包校验器
-│   ├── preference.ts        # 本命 localStorage 与偏好标签
+│   ├── preference.ts        # 本命 localStorage，读回时重算标签
+│   ├── preferenceModel.ts   # 岭回归最大后验与信息增益选题
+│   ├── compat.ts            # 分享码、重叠和双人运势
 │   ├── destiny.ts           # 命定共鸣者（独立盐，不改运势）
 │   └── posters.ts           # 海报模板
 ├── tests/                   # node:test，经 tsx 执行

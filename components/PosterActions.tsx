@@ -19,6 +19,8 @@ interface PreviewState {
 
 interface PosterActionsProps {
     input: PosterInput;
+    templateIds?: readonly PosterTemplateId[];
+    note?: string;
 }
 
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ww-gold';
@@ -28,7 +30,11 @@ function templateTitle(id: PosterTemplateId): string {
     return found ? found.title : '海报';
 }
 
-export default function PosterActions({ input }: PosterActionsProps) {
+export default function PosterActions({ input, templateIds, note }: PosterActionsProps) {
+    const templates = POSTER_TEMPLATES.filter((template) => (
+        templateIds ? templateIds.includes(template.id) : template.id !== 'friend-compat'
+    ));
+    const caption = note ?? '海报由 Canvas 按固定版式绘制。每日运势签和本命角色海报在这里。双人海报在好友兼容一节，年度共鸣者报告还没做。';
     const [pending, setPending] = useState<PosterTemplateId | null>(null);
     const [preview, setPreview] = useState<PreviewState | null>(null);
     const [failed, setFailed] = useState(false);
@@ -88,7 +94,7 @@ export default function PosterActions({ input }: PosterActionsProps) {
     return (
         <div>
             <div className="flex flex-wrap gap-2">
-                {POSTER_TEMPLATES.map((template) => (
+                {templates.map((template) => (
                     <button
                         key={template.id}
                         type="button"
@@ -104,7 +110,7 @@ export default function PosterActions({ input }: PosterActionsProps) {
                 ))}
             </div>
             <p className="mt-2 text-xs text-white/45 leading-relaxed">
-                海报由 Canvas 按固定版式绘制，每日运势签和本命角色海报共用同一套数据。年度共鸣者报告还没做。
+                {caption}
             </p>
             {failed && (
                 <p role="alert" className="mt-2 text-sm text-ww-danger">

@@ -5,8 +5,8 @@ import {
     MAX_COMPARISONS,
     MIN_COMPARISONS,
     PREFERENCE_STORAGE_KEY,
-    buildComparisonPairs,
     clearPreference,
+    consistencySentence,
     depthSentence,
     derivePreferenceTags,
     loadPreference,
@@ -89,6 +89,8 @@ test('合法画像会回读，存储里的标签字符串不会被采用', () =>
         profile: { tags?: unknown };
     };
     raw.profile.tags = [{ kind: 'element', value: 'not-a-catalog-trait', picks: 1 }];
+    const withAffinities = raw as { profile: { tags?: unknown; affinities?: unknown } };
+    withAffinities.profile.affinities = [{ kind: 'element', value: '<img>', affinity: 9 }];
     localStorage.setItem(PREFERENCE_STORAGE_KEY, JSON.stringify(raw));
 
     const loaded = loadPreference().profile;
@@ -96,6 +98,7 @@ test('合法画像会回读，存储里的标签字符串不会被采用', () =>
     assert.deepEqual(loaded.favoriteIds, ids);
     assert.equal(loaded.tags.some((tag) => tag.value === 'not-a-catalog-trait'), false);
     assert.equal(loaded.tags.some((tag) => tag.value.includes('<')), false);
+    assert.equal(loaded.affinities.some((item) => item.value.includes('<')), false);
     for (const tag of loaded.tags) {
         assert.equal(tagLabel(tag).includes('<'), false);
     }
@@ -132,12 +135,17 @@ test('不足 5 组是初步画像，满 5 组才是初始标签', () => {
     assert.equal(preliminary.depth, 'preliminary');
     assert.match(depthSentence(preliminary), /不代表统计置信/);
     assert.equal(depthSentence(preliminary).includes('%'), false);
+    assert.match(consistencySentence(preliminary), /不代表统计置信/);
+    assert.equal(consistencySentence(preliminary).includes('%'), false);
 
     const initial = savePreferenceProfile(ids, Array.from({ length: MIN_COMPARISONS }, () => pair));
     assert.ok(initial);
     assert.equal(initial.depth, 'initial');
-    assert.match(depthSentence(initial), /不是统计模型/);
+    assert.match(depthSentence(initial), /最大后验/);
     assert.match(depthSentence(initial), /没有置信度/);
+    assert.match(consistencySentence(initial), /没有置信度/);
+    assert.equal(depthSentence(initial).includes('%'), false);
+    assert.equal(consistencySentence(initial).includes('%'), false);
 });
 
 test('短流程只在属性明显多数时贴标签', () => {
@@ -152,20 +160,6 @@ test('短流程只在属性明显多数时贴标签', () => {
 
     const splitTags = derivePreferenceTags(splitElements(), []);
     assert.equal(splitTags.some((tag) => tag.kind === 'element'), false);
-});
-
-test('对比配对稳定、不自比、也不重复', () => {
-    const ids = threeIds();
-    const first = buildComparisonPairs(ids);
-    const second = buildComparisonPairs(ids);
-    assert.deepEqual(first, second);
-    assert.ok(first.length >= MIN_COMPARISONS);
-    assert.ok(first.length <= MAX_COMPARISONS);
-    const keys = first.map(([left, right]) => (left < right ? `${left}|${right}` : `${right}|${left}`));
-    assert.equal(new Set(keys).size, keys.length);
-    for (const [left, right] of first) {
-        assert.notEqual(left, right);
-    }
 });
 
 test('跳过和清除只改本地标记', () => {
