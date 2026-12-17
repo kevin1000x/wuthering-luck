@@ -26,9 +26,10 @@ npm run test:e2e   # 浏览器测试：tsx --test tests/*.e2e.ts（Playwright）
 2. **签号与推演的确定性。** `lib/verses.ts` 每地固定 24 支签，按「天时地利、顺势而行、静候潮生」各 8 支排列，数组下标就是签号，已分享的链接依赖这个顺序。抽签下标是 `档位 × 8 + 散列 % 8`，只会落在 0–23：不能重排，末尾追加的签也永远抽不到，扩充签库需要另定带版本号的抽签规则。`affinityTable` 的下标是方位 × 12 + 时辰，自动摇签和并列推荐都依赖这个顺序。`lib/fortune.ts` 里的散列键（`v2:phase:`、`v2:<uid>:<date>:<scene>:best|auto|verse:…`）改一个字就会改变所有玩家的签。
 3. **日分规则。** 日分 = 15 + 0.7 × 七十连手气分位 + 5 × 日干对本命 + 3 × 时节对本命，四舍五入后限制在 0–100。手气分位由 `lib/pullLuck.ts` 把当天七十连按「出金数 → UP 五星数 → 首金早晚 → 四星数 → UP 四星数」编成排序键，再查 `lib/pullLuckTable.ts` 得到，0–100 近似均匀，所以等级比例与改前基本相同，而日分与七十连同向：三金以上至少 68 分，没出金至多 42 分。分位表由 `npx tsx scripts/pull-luck-table.ts` 抽样 100 万个签日生成，改了排序键就必须重新生成，单测会核对边界。时节按四立交节日换季，四立前十八日为土旺用事、时节属土，这样五种本命的全年修正均值都接近 0。换场景、方位、时辰、好友都不改变日分、幸运属性和七十连，只改变签文、契合与仪式。
 4. **日期只认客户端的当地公历日。** 前端统一用 `lib/identity.ts` 的 `getLocalDateStr()`，不要用 `toISOString()` 取日期（那是 UTC）。服务端只拿请求里的 `date` 推算干支和节气，从不使用服务器时钟。子时是 23:00–01:00，但日分在当地零点更新。日期范围是 1900–2100 年（`validFortuneDate`）。
-5. **隐私边界。** 个人链接只带本人 UID；只有用户主动复制对比链接时才带好友 UID。文字战绩和 PNG 签笺不写 UID，只显示昵称。昵称存在 sessionStorage（`wl:name:<uid>`，最多 20 字），最近 6 个 UID 存在 localStorage（`ww-luck-recent-uids`）。`POST /api/fortune` 是无状态计算，返回 `Cache-Control: private, no-store`，不记日志、不落库；`/api/fortune/history` 固定返回 404。
+5. **隐私边界。** 个人链接只带本人 UID；只有用户主动复制对比链接时才带好友 UID。文字战绩和 PNG 签笺不写 UID，只显示昵称。昵称存在 sessionStorage（`wl:name:<uid>`，最多 20 字），最近 6 个 UID 存在 localStorage（`ww-luck-recent-uids`）。本命只存图鉴 id，个人链接和对比链接都会带上；好友打开时以链接为准，不写进对方本机，直到对方自己保存。`POST /api/fortune` 是无状态计算，返回 `Cache-Control: private, no-store`，不记日志、不落库；`/api/fortune/history` 固定返回 404。
 6. **链接兼容。** `next.config.js` 把 V1 的 `/?uid=…` 重定向到 `/report`，把 `/?scene=…` 改写到 `/scene/<场景键>`。`lib/readingLink.ts` 对坏链接不发请求、不猜意图：只有单项错误时给出修复按钮，并保留其余有效参数。新增场景时同步改 `lib/contract.ts` 的 `sceneElements`、`lib/scenes.ts`、`lib/verses.ts`、`public/scenes/` 的六个图片文件（见「约定」），以及 `next.config.js` 里的场景键正则。
 7. **安全响应头。** `next.config.js` 对所有路径下发 CSP 和 `X-Frame-Options: DENY` 等安全头，外部来源默认一律不放行：脚本和样式只允许同源与内联，图片和字体另放行 `data:`，图片还放行签笺预览用的 `blob:`，连接只允许同源。开启云收藏时自动放行 Supabase 域名；Vercel 预览构建（`VERCEL_ENV=preview`）自动放行工具栏与评论所需的 vercel.live 等来源，生产环境不放行。静态页无法使用 nonce，脚本只能靠 `'unsafe-inline'`，不要删。新增任何外部资源（字体、统计、图床、接口）都必须同步放行，否则会被浏览器静默拦截。响应头在构建时就固定了，改相关环境变量后要重新构建。
+8. **命定共鸣者与本命。** `lib/destiny.ts` 用 `hashToSeed("v2:destiny:<uid>:<date>") % 总权重` 在 `lib/resonators.ts` 的图鉴里选人：基础权重 1，与当日幸运属性相同加 3，第一、二、三本命再加 6、4、3。它不读种子流，不改变日分、七十连和签文；场景只影响「同乡」这条缘由。改权重、散列键，或者增删、重排图鉴，都会改变所有人的命定共鸣者，`tests/destiny.test.ts` 锁了几组结果。图鉴 id 写进了分享链接（`bond=id.id.id`，最多三位，未知和重复的丢弃）和 localStorage `wl-bonds`（按 UID 分开，最多 12 个 UID），发布后不能改名。`hashToSeed` 的最高位恒为 0（取值 0…2^31−1），当 [0, 1) 小数用必须除以 2^31，除以 2^32 只会落在前一半：最初的实现因此让图鉴后半永远选不中，有单测守着。
 
 ## 架构
 
@@ -45,7 +46,9 @@ lib/pullLuck.ts             七十连手气：统计、排序键、查分位（�
 lib/readingLink.ts          分享链接的解析与修复；lib/record.ts：链接生成、最近 UID
 lib/scenes.ts               五地名称、主色、时辰工具、会话昵称
 lib/verses.ts               120 支签；lib/scoreTone.ts：四档运势色
-components/                 13 个客户端组件：Home、Compass、Choices、Scenery、ReportView、Reading、HourTable、PullResults、TrendChart、HistoryHeatmap、ShareCard、Navbar、CloudSync；ReadingState 不含 'use client'，服务端的 Suspense 兜底和客户端都会用到
+lib/resonators.ts           共鸣者图鉴：模拟卡池的 29 位加池外 6 位，属性、武器、地区与原创签语
+lib/destiny.ts              命定共鸣者与本命相逢；lib/bond.ts：本命的链接参数与本机存储
+components/                 15 个客户端组件：Home、Compass、Choices、Scenery、ReportView、Reading、HourTable、PullResults、Destiny、BondPicker、TrendChart、HistoryHeatmap、ShareCard、Navbar、CloudSync；ReadingState 不含 'use client'，服务端的 Suspense 兜底和客户端都会用到
 tests/                      *.test.ts 单元测试，*.e2e.ts 浏览器测试（tests/browser.ts 是启动器）
 ```
 
@@ -57,7 +60,7 @@ tests/                      *.test.ts 单元测试，*.e2e.ts 浏览器测试（
 ## 约定
 
 - 文档、UI 文案和代码注释以简体中文为主。文案克制、不用 emoji，必须写明非官方、仅供娱乐，不能暗示问签能预测或改变游戏的实际概率。
-- 视觉：深色国风，背景是场景插画，金色以细线出现（罗盘、分隔线、边框），不做大面积金色。改配色或布局前先读 `.impeccable.md`。样式按区域放在 `app/globals.css`（令牌与首页）、`app/report.css`、`components/details.css`、`components/share.css`；Tailwind 主要用于 `ww-*` 语义色。`hud-panel` 等 V1 的 HUD 类只剩旧版 CloudSync 在用，不要扩散。
+- 视觉：深色国风，背景是场景插画，金色以细线出现（罗盘、分隔线、边框），不做大面积金色。改配色或布局前先读 `.impeccable.md`。样式按区域放在 `app/globals.css`（令牌与首页）、`app/report.css`、`components/details.css`、`components/share.css`、`components/destiny.css`；Tailwind 主要用于 `ww-*` 语义色。`hud-panel` 等 V1 的 HUD 类只剩旧版 CloudSync 在用，不要扩散。
 - 运势色只用 `ww-danger`（0–24，凶）、`ww-amber`（25–39，平）、`ww-mint`（40–74，小吉与中吉）、`ww-gold`（75–100，大吉与超吉）四档，边界与 `lib/fortune.ts` 的等级一致；唯一来源是 `lib/scoreTone.ts`。
 - 二进制素材必须先压缩再入库。场景图每地六个文件：横屏 `{id}.avif`/`{id}.webp`（1672×941，约 50–85KB/170–200KB），竖屏 `{id}-mobile.avif`/`.webp`（752×941，从横屏母图右侧裁出，约 30–57KB/100KB），场景卡 `{id}-card.avif`（416×234，约 6KB），占位图兼旧浏览器场景卡 `{id}-small.webp`（260×146，约 6KB）。浏览器优先取 AVIF、WebP 兜底：`components/Scenery.tsx` 的 `<picture>`、`--wide-set`/`--portrait-set`/`--card-set` 这几处 `image-set()`，以及 `components/ShareCard.tsx` 复用已加载横图的判断要一起改，否则同一页会把大图下载两遍。构图约束：主体只放在画面最右约 15%，横向 55%–88% 留给罗盘。`public/bg.webp` 是 V1 的背景，已无引用。
 - 分享预览图是 `app/opengraph-image.jpg`（首页 1200×630 截图），换了今州场景图或首页版式后，先 `npm run build && npm start`，再运行 `npx tsx scripts/og-image.ts` 重新生成。

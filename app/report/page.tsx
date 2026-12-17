@@ -5,6 +5,7 @@ import { ReadingLoader } from '@/components/ReadingState';
 import '../report.css';
 import '@/components/details.css';
 import '@/components/share.css';
+import '@/components/destiny.css';
 
 // 分享预览沿用根布局的 openGraph/twitter；这里不要覆盖它们，任何元数据都不能带 UID。
 export const metadata: Metadata = {

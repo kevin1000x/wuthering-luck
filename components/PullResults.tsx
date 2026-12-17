@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from 'react';
 import { RotateCcw, Sparkle } from 'lucide-react';
 import type { GachaResult } from '@/lib/dailyLuck';
+import type { Meeting } from '@/lib/destiny';
 import { portraitPath } from '@/lib/portraits';
 
 function Portrait({ name }: { name: string }) {
@@ -20,11 +21,18 @@ function Portrait({ name }: { name: string }) {
 type Filter = 'high' | 'all' | number;
 const batchSize = 10;
 
-export default function PullResults({ results }: { results: GachaResult[] }) {
+// 本命相逢只做标记，序列与筛选结果不变。
+function meetingText(meetings: readonly Meeting[]) {
+    return meetings.length > 2 ? `${meetings.length} 次`
+        : meetings.map(m => `第 ${m.pull} 抽 ${m.resonator.name}`).join('、');
+}
+
+export default function PullResults({ results, meetings = [] }: { results: GachaResult[]; meetings?: readonly Meeting[] }) {
     const [filter, setFilter] = useState<Filter>('high');
     const [replay, setReplay] = useState(0);
+    const met = new Set(meetings.map(meeting => meeting.pull));
     // 原始数组的下标才是本轮的抽次，筛选后仍保留原序号。
-    const draws = results.map((result, index) => ({ ...result, number: index + 1 }));
+    const draws = results.map((result, index) => ({ ...result, number: index + 1, bond: met.has(index + 1) }));
     const high = draws.filter(draw => draw.rarity >= 4);
     const gold = high.filter(draw => draw.rarity === 5);
     const groups = Array.from({length: Math.ceil(draws.length / batchSize)}, (_, index) =>
@@ -49,6 +57,7 @@ export default function PullResults({ results }: { results: GachaResult[] }) {
             </div>
             <div className="pull-overview">
                 <strong role="status">{summary}</strong>
+                {meetings.length > 0 && <span className="pull-bond">本命相逢 · {meetingText(meetings)}</span>}
                 <span>点选声谱，按十连回看</span>
             </div>
             <div className="pull-wave" role="group" aria-label="按十连回看">
@@ -56,12 +65,13 @@ export default function PullResults({ results }: { results: GachaResult[] }) {
                     const start = group[0].number;
                     const end = group[group.length - 1].number;
                     const highest = Math.max(...group.map(d => d.rarity));
-                    return <button type="button" key={start} data-stars={highest}
+                    const bonded = group.some(d => d.bond);
+                    return <button type="button" key={start} data-stars={highest} data-bond={bonded ? '' : undefined}
                         aria-pressed={filter === i} aria-controls="draw-list"
-                        aria-label={`第 ${i + 1} 组，第 ${start} 至 ${end} 抽，最高 ${highest} 星`}
+                        aria-label={`第 ${i + 1} 组，第 ${start} 至 ${end} 抽，最高 ${highest} 星${bonded ? '，有本命相逢' : ''}`}
                         onClick={() => setFilter(i)}>
                         <span aria-hidden="true" className="frequencies">
-                            {group.map(d => <i key={d.number} data-stars={d.rarity}/>)}
+                            {group.map(d => <i key={d.number} data-stars={d.rarity} data-bond={d.bond ? '' : undefined}/>)}
                         </span>
                         {start}–{end}
                     </button>;
@@ -80,9 +90,10 @@ export default function PullResults({ results }: { results: GachaResult[] }) {
                 {visible.map((draw, i) => (
                     <li
                         data-stars={draw.rarity}
+                        data-bond={draw.bond ? '' : undefined}
                         key={draw.number}
                         style={{ animationDelay: `${i * (filter === 'all' ? 12 : 50)}ms` }}
-                        aria-label={`第${draw.number}抽 ${draw.rarity}星 ${draw.name ?? '武器'} ${draw.isUp ? 'UP' : ''}`}
+                        aria-label={`第${draw.number}抽 ${draw.rarity}星 ${draw.name ?? '武器'} ${draw.isUp ? 'UP' : ''}${draw.bond ? ' 本命' : ''}`}
                     >
                         <span className="pull-serial">#{String(draw.number).padStart(2, '0')}</span>
                         {draw.isUp && <span className="pull-up">UP</span>}

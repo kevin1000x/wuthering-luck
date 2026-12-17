@@ -5,12 +5,17 @@ import { Copy, Download, Link2, Share2 } from 'lucide-react';
 import { directions, hours, type FortuneReport } from '@/lib/contract';
 import type { GachaResult } from '@/lib/dailyLuck';
 import { reportUrl } from '@/lib/record';
+import type { Resonator } from '@/lib/resonators';
 import { scenes } from '@/lib/scenes';
 
 interface ShareProps {
     report: FortuneReport;
     nickname: string;
     results: GachaResult[];
+    /** 命定共鸣者写进战绩与签笺；本命写进链接，好友打开看到同一位命定共鸣者。 */
+    destiny?: Resonator;
+    bond?: readonly string[];
+    meetings?: number;
 }
 
 function useClipboard() {
@@ -48,9 +53,9 @@ function useClipboard() {
     return { copy, feedback };
 }
 
-export function CompareLink({ report }: { report: FortuneReport }) {
+export function CompareLink({ report, bond }: { report: FortuneReport; bond?: readonly string[] }) {
     if (!report.comparison) return null;
-    const href = reportUrl({ ...report, compare: report.comparison.uid });
+    const href = reportUrl({ ...report, compare: report.comparison.uid, bond });
     return <CompareButton key={href} href={href} />;
 }
 
@@ -136,13 +141,13 @@ function shareableFile(png: Blob, name: string) {
 }
 
 export default function ShareActions(props: ShareProps) {
-    const { report, nickname } = props;
-    // 对比中的个人分享也只包含本人 UID。
-    const href = reportUrl({ ...report, compare: undefined });
+    const { report, nickname, bond } = props;
+    // 对比中的个人分享也只包含本人 UID。本命改变时链接随之改变，签笺预览重新绘制。
+    const href = reportUrl({ ...report, compare: undefined, bond });
     return <SharePanel key={href + ':' + nickname} {...props} href={href} />;
 }
 
-function SharePanel({ report, nickname, results, href }: ShareProps & { href: string }) {
+function SharePanel({ report, nickname, results, href, destiny, meetings = 0 }: ShareProps & { href: string }) {
     const card = useRef<HTMLDivElement>(null);
     const saveButton = useRef<HTMLButtonElement>(null);
     const privacy = useId();
@@ -162,8 +167,9 @@ function SharePanel({ report, nickname, results, href }: ShareProps & { href: st
         `${player} 抽得${title}，${report.score} 分 · ${report.level}`,
         verse.poem,
         `${directions[report.direction]} · ${hours[report.hour]}时 · 幸运属性 ${report.luckyElement}`,
+        destiny && `命定共鸣者 ${destiny.name}${meetings ? ` · 本命相逢 ${meetings} 次` : ''}`,
         `${pulls}（仅供娱乐）`,
-    ].join('\n');
+    ].filter(Boolean).join('\n');
 
     useEffect(() => () => {
         if (preview) URL.revokeObjectURL(preview.url);
@@ -292,6 +298,7 @@ function SharePanel({ report, nickname, results, href }: ShareProps & { href: st
                         <div>方位<span>{directions[report.direction]}</span></div>
                         <div>时辰<span>{hours[report.hour]}时</span></div>
                         <div>幸运属性<span>{report.luckyElement}</span></div>
+                        {destiny && <div>命定<span>{destiny.name}</span></div>}
                     </div>
                     <div className="fortune-print-results">{pulls}</div>
                     <div className="fortune-print-footer"><span>{player}</span>鸣潮同人 · 仅供娱乐</div>

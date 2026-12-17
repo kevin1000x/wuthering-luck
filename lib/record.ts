@@ -13,14 +13,18 @@ export interface RecentUid {
 const RECENT_KEY = 'ww-luck-recent-uids';
 const RECENT_LIMIT = 6;
 
-/** 只写入复现这张签所需的参数。正北和子时的值都是 0。 */
-export function reportUrl(input: FortuneRequest): string {
-    const { uid, date, scene, direction, hour, v, compare } = input;
+/**
+ * 只写入复现这张签所需的参数。正北和子时的值都是 0。
+ * 本命（lib/bond.ts）放在末尾，只决定命定共鸣者与七十连高亮，不随求签请求发往服务端。
+ */
+export function reportUrl(input: FortuneRequest & { bond?: readonly string[] }): string {
+    const { uid, date, scene, direction, hour, v, compare, bond } = input;
     const params = new URLSearchParams({ uid, date, scene });
     if (direction != null) params.set('direction', String(direction));
     if (hour != null) params.set('hour', String(hour));
     params.set('v', String(v));
     if (compare) params.set('compare', compare);
+    if (bond?.length) params.set('bond', bond.join('.'));
     return `/report?${params.toString()}`;
 }
 

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Clock3, Compass, MapPin, ScrollText } from 'lucide-react';
 import { directions, directionPhases, EARTH_DAYS, hours, hourPhases, sceneElements, type FortuneReport, type Phase, type PullLuck } from '@/lib/contract';
 import type { PullSimResult } from '@/lib/dailyLuck';
+import type { Resonator } from '@/lib/resonators';
 import { hourText, readNickname, scenes } from '@/lib/scenes';
 import { scoreTone } from '@/lib/scoreTone';
 import { Modal } from './Navbar';
@@ -85,9 +86,12 @@ function Alignment({label, direction, hour, action}: {label: string; direction: 
     </div>;
 }
 
-type ReadingProps = {report: FortuneReport; pulls: PullSimResult; onRecommend?: () => void};
+type ReadingProps = {
+    report: FortuneReport; pulls: PullSimResult; onRecommend?: () => void;
+    destiny?: Resonator; bond?: readonly string[]; meetings?: number;
+};
 
-export default function Reading({report, pulls, onRecommend}: ReadingProps) {
+export default function Reading({report, pulls, onRecommend, destiny, bond, meetings}: ReadingProps) {
     const {uid, scene, verse, score, direction, hour, bestDirection, bestHour} = report;
     const nickname = readNickname(uid);
     const [open, setOpen] = useState(false);
@@ -127,7 +131,8 @@ export default function Reading({report, pulls, onRecommend}: ReadingProps) {
                         按推荐换签
                     </button>}/>}
             </div>
-            <ShareActions report={report} nickname={nickname} results={pulls.results}/>
+            <ShareActions report={report} nickname={nickname} results={pulls.results}
+                destiny={destiny} bond={bond} meetings={meetings}/>
         </section>
         {open && <Modal title="五行解签" onClose={() => setOpen(false)}><Explanation report={report}/></Modal>}
     </article>;

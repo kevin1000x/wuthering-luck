@@ -96,6 +96,8 @@ export function getCharacterImageSlug(name: string): string | undefined {
 /**
  * 简单的字符串哈希函数 (djb2变体 + 混淆)
  * 将 userId + date 转换为数字种子
+ * 注意：末步 `(hash >> 16) ^ hash` 是有符号右移，结果最高位恒为 0，实际取值 0…2^31−1。
+ * 需要落点时取模；当 [0, 1) 小数用须除以 2^31，除以 2^32 只会落在前一半。
  */
 export function hashToSeed(str: string): number {
     let hash = 5381;

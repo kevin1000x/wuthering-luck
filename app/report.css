@@ -25,7 +25,7 @@
 .report-body :is([tabindex], button, input, select, summary, a) { scroll-margin-top: 75px; }
 .report-body [tabindex="-1"][id]:focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; }
 .sections {
-  position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr);
+  position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(6, 1fr);
   border-block: 1px solid var(--gold-hair); background: #061523f5; box-shadow: 0 5px 18px #03101e55;
 }
 .sections button {

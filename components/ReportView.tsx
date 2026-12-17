@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Compass, CalendarDays, RefreshCw, ScrollText, Sparkles, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Compass, CalendarDays, RefreshCw, ScrollText, Sparkles, Stamp, Users } from 'lucide-react';
 import Navbar from './Navbar';
 import { SceneTabs, Scenery } from './Scenery';
 import { CompareLink } from './ShareCard';
@@ -12,16 +12,20 @@ import HistoryHeatmap from './HistoryHeatmap';
 import TrendChart from './TrendChart';
 import Choices from './Choices';
 import HourTable from './HourTable';
+import Destiny, { useBond } from './Destiny';
+import { parseBond, saveBond } from '@/lib/bond';
 import { getDailyPulls } from '@/lib/dailyLuck';
+import { bondMeetings, destinyFor } from '@/lib/destiny';
 import { getLocalDateStr, isValidUid } from '@/lib/identity';
 import { sceneElements, type FortuneReport, type FortuneRequest } from '@/lib/contract';
+import { resonatorById } from '@/lib/resonators';
 import { isScene, scenes } from '@/lib/scenes';
 import { reportUrl, saveRecentUid } from '@/lib/record';
 import Reading from './Reading';
 import { parseLink } from '@/lib/readingLink';
 import { ReadingState, type PendingReading } from './ReadingState';
 
-type Destination = 'reading' | 'recast' | 'pulls' | 'calendar' | 'compare';
+type Destination = 'reading' | 'destiny' | 'recast' | 'pulls' | 'calendar' | 'compare';
 type Position = { section: Destination; selectedDate?: string };
 type ReportState = PendingReading | { status: 'ready'; report: FortuneReport; position?: Position };
 
@@ -88,8 +92,8 @@ function jumpTo(id: Destination) {
 
 function Sections() {
     const items = [
-        ['reading', '签文', ScrollText], ['recast', '择境', Compass], ['pulls', '七十连', Sparkles],
-        ['calendar', '运势历', CalendarDays], ['compare', '好友对比', Users],
+        ['reading', '签文', ScrollText], ['destiny', '命定', Stamp], ['recast', '择境', Compass],
+        ['pulls', '七十连', Sparkles], ['calendar', '运势历', CalendarDays], ['compare', '好友对比', Users],
     ] as const;
     return <nav className="sections" aria-label="报告章节">
         {items.map(([id, label, Icon]) => <button key={id} type="button" onClick={() => jumpTo(id)}>
@@ -133,7 +137,7 @@ function Recast({report, current, navigate}: PanelProps) {
     </section>;
 }
 
-function Comparison({report, current, navigate}: PanelProps) {
+function Comparison({report, current, navigate, bond}: PanelProps & {bond: readonly string[]}) {
     const {uid, score, comparison} = report;
     const [friend, setFriend] = useState(comparison?.uid ?? '');
     const [error, setError] = useState('');
@@ -166,7 +170,7 @@ function Comparison({report, current, navigate}: PanelProps) {
                 onClick={() => navigate({...current, compare: undefined}, 'compare')}>移除</button>}
         </form>
         {error && <p className="input-error" id="friend-error" role="alert">{error}</p>}
-        {comparison ? <CompareLink report={report}/> : <p className="hint">输入好友的 UID 即可比较日分。对比页面的网址会包含双方 UID。</p>}
+        {comparison ? <CompareLink report={report} bond={bond}/> : <p className="hint">输入好友的 UID 即可比较日分。对比页面的网址会包含双方 UID。</p>}
     </section>;
 }
 
@@ -187,42 +191,64 @@ function ReturnToday({ current, navigate }: Pick<PanelProps, 'current' | 'naviga
     </button>;
 }
 
-function Sheet({report, navigate, selectedDate}: {
-    report: FortuneReport; navigate: Navigate; selectedDate?: string;
+function Sheet({report, navigate, selectedDate, bondParam}: {
+    report: FortuneReport; navigate: Navigate; selectedDate?: string; bondParam: string | null;
 }) {
     const {uid, scene, date, direction, hour, comparison} = report;
     const current: FortuneRequest = {uid, scene, date, v: 2, direction, hour, compare: comparison?.uid};
     const props = {report, current, navigate};
     const pulls = getDailyPulls(uid, date);
+    const bond = useBond(uid, bondParam);
+    const [notice, setNotice] = useState('');
+    const destiny = destinyFor({uid, date, scene, luckyElement: report.luckyElement, bond: bond.ids, results: pulls.results});
+    const meetings = bondMeetings(pulls.results, bond.ids);
+
+    function keepBond(ids: string[]) {
+        const saved = saveBond(uid, ids);
+        // 存进本机后改由本机记录提供本命，链接里的本命随之去掉；本机存不下时把选择留在当前链接里。都不新增历史记录。
+        if (bond.linked || !saved) {
+            // 只传本站自己的状态：带着 Next 的内部标记（__NA）调用时，Next 视为内部跳转，不会同步 useSearchParams。
+            const {wlPosition} = window.history.state ?? {};
+            window.history.replaceState({wlPosition}, '', reportUrl({...current, bond: saved ? [] : ids}));
+        }
+        const names = ids.flatMap(id => resonatorById(id)?.name ?? []).join('、');
+        setNotice(!saved ? '浏览器未允许本地存储，本命只保留在当前链接里。' : names ? `已结缘：${names}。` : '已清空本命。');
+    }
+
     return <>
         <div id="reading" role="group" aria-label={`签日 ${date}，${report.verse.title}，${report.score} 分`} tabIndex={-1} className="report-heading">
             <Link href={scene === 'jinzhou' ? '/' : `/scene/${scene}`}><ArrowLeft size={17}/> 重新问签</Link>
             <ReturnToday current={current} navigate={navigate}/>
             <span>{date}　{report.ganzhi}日 · {report.term}</span>
         </div>
-        <Reading report={report} pulls={pulls} onRecommend={() => navigate(recommendedInput(report, current), 'reading')}/>
+        <Reading report={report} pulls={pulls} destiny={destiny.resonator} bond={bond.ids} meetings={meetings.length}
+            onRecommend={() => navigate(recommendedInput(report, current), 'reading')}/>
         <Sections/>
-        {comparison && <Comparison {...props}/>}
+        {comparison && <Comparison {...props} bond={bond.ids}/>}
+        <Destiny date={date} destiny={destiny} bond={bond.ids} linked={bond.linked} meetings={meetings}
+            notice={notice} onSave={keepBond}/>
         <Recast {...props}/>
         <div id="pulls" role="group" aria-label="逐抽记录" tabIndex={-1}>
-            <PullResults results={pulls.results}/>
+            <PullResults results={pulls.results} meetings={meetings}/>
         </div>
         <div id="calendar" role="group" aria-label="运势历" className="calendar-grid" tabIndex={-1}>
             <TrendChart days={report.days}/>
             <HistoryHeatmap days={report.days} selectedDate={selectedDate}
                 onRead={date => navigate({...current, date}, 'calendar')}/>
         </div>
-        {!comparison && <Comparison {...props}/>}
+        {!comparison && <Comparison {...props} bond={bond.ids}/>}
         <footer>非官方同人作品 <i/> 仅供娱乐，运势不影响实际唤取概率</footer>
     </>;
 }
 
-function Report({query}: {query: string}) {
+function Report({query, bondParam}: {query: string; bondParam: string | null}) {
     const {state, retry} = useReading(query);
     const selected = new URLSearchParams(query).get('scene');
     const scene = isScene(selected) ? selected : 'jinzhou';
     function navigate(input: FortuneRequest, origin: Destination) {
-        const url = reportUrl(input);
+        // 同一 UID 内换签时保留链接里的本命；换到别的 UID 不带过去。
+        const sameUid = new URLSearchParams(query).get('uid') === input.uid;
+        const url = reportUrl({...input, bond: sameUid ? parseBond(bondParam) : undefined});
         // 相同的签可能在历史中出现多次，各自记录来源。使用 App Router 支持的 History API。
         const from: Position = {section: origin, selectedDate: origin === 'calendar' ? input.date : undefined};
         const to: Position = {section: origin === 'compare' ? 'compare' : 'reading'};
@@ -255,7 +281,7 @@ function Report({query}: {query: string}) {
             <p className="sr-only" role="status" aria-atomic="true">
                 {state.status === 'ready' && `解签完成，${state.report.verse.title}，${state.report.score} 分，${state.report.level}。`}
             </p>
-            {state.status === 'ready' ? <Sheet key={state.report.date} report={state.report}
+            {state.status === 'ready' ? <Sheet key={state.report.date} report={state.report} bondParam={bondParam}
                 navigate={navigate} selectedDate={state.position?.selectedDate}/> :
                 <ReadingState state={state} scene={scene} retry={retry}/>}
         </main>
@@ -263,6 +289,10 @@ function Report({query}: {query: string}) {
 }
 
 export default function ReportView() {
-    const query = useSearchParams().toString();
-    return <Report key={query} query={query}/>;
+    // 本命只影响命定与高亮：不进入求签请求，改动时也不重新解签。
+    const params = new URLSearchParams(useSearchParams().toString());
+    const bondParam = params.get('bond');
+    params.delete('bond');
+    const query = params.toString();
+    return <Report key={query} query={query} bondParam={bondParam}/>;
 }
