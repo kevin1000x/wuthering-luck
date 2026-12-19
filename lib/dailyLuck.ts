@@ -41,7 +41,10 @@ const DAILY_PULL_COUNT = 70;
 
 // ==================== 卡池数据 ====================
 
-/** 五星UP候选池（每日UP结果由种子决定） */
+/**
+ * 五星UP候选池（每日UP结果由种子决定）。
+ * 相里要是限定角色，原版误放在常驻池，2026-12-19 移到本池末尾；只改变角色名，出货序列不变（见 tests/fortune-pulls.test.ts）。
+ */
 const UP_FIVE_STAR_POOL: Record<string, string> = {
     '今汐': 'jinhsi',
     '折枝': 'zhezhi',
@@ -55,6 +58,7 @@ const UP_FIVE_STAR_POOL: Record<string, string> = {
     '布兰特': 'brant',
     '露帕': 'lupa',
     '奥古斯塔': 'augusta',
+    '相里要': 'xiangli-yao',
 };
 
 /** 五星常驻池（歪了的时候出这些） */
@@ -64,7 +68,6 @@ const OFF_BANNER_FIVE_STAR_POOL: Record<string, string> = {
     '凌阳': 'lingyang',
     '鉴心': 'jianxin',
     '卡卡罗': 'calcharo',
-    '相里要': 'xiangli-yao',
 };
 
 /** 四星共鸣者池 */

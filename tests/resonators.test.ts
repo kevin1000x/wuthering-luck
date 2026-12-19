@@ -17,7 +17,7 @@ test('图鉴的 id 与名字唯一，id 只用小写字母、数字和连字符'
 });
 
 test('模拟卡池里出现的每个名字都在图鉴中，slug 与星级一致', () => {
-    // 遍历足够多的签日，覆盖三张卡池的全部名字（UP 五星 12、常驻五星 6、四星 11）。
+    // 遍历足够多的签日，覆盖三张卡池的全部名字（UP 五星 13、常驻五星 5、四星 11）。
     const seen = new Map<string, number>();
     for (let n = 0; n < 4000 && seen.size < 29; n++) {
         for (const result of getDailyPulls(String(100000 + n * 7919), '2026-12-17').results) {

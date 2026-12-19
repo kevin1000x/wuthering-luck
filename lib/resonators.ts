@@ -35,13 +35,13 @@ export const resonators: readonly Resonator[] = [
     { id: 'brant', name: '布兰特', rarity: 5, element: '热熔', weapon: '迅刀', homeland: '黎那汐塔', line: '扬帆与登台都是好戏，火焰为他开场。' },
     { id: 'lupa', name: '露帕', rarity: 5, element: '热熔', weapon: '长刃', homeland: '黎那汐塔', line: '狼烟一起，看台上已满是欢呼。' },
     { id: 'augusta', name: '奥古斯塔', rarity: 5, element: '导电', weapon: '长刃', homeland: '黎那汐塔', line: '以雷霆为冠，她的步伐便是号令。' },
-    // 五星：本站模拟常驻池（相里要沿用原版位置，见 AGENTS.md 关键契约 1）
+    { id: 'xiangli-yao', name: '相里要', rarity: 5, element: '导电', weapon: '臂铠', homeland: '瑝珑', line: '推演千遍不厌，机关终有解法。' },
+    // 五星：本站模拟常驻池
     { id: 'verina', name: '维里奈', rarity: 5, element: '衍射', weapon: '音感仪', line: '草木低语，她总能听懂答案。' },
     { id: 'encore', name: '安可', rarity: 5, element: '热熔', weapon: '音感仪', line: '羊羊又走远了，跟上去就有惊喜。' },
     { id: 'lingyang', name: '凌阳', rarity: 5, element: '冷凝', weapon: '臂铠', homeland: '瑝珑', line: '狮鼓一响，冰雪也添了喜气。' },
     { id: 'jianxin', name: '鉴心', rarity: 5, element: '气动', weapon: '臂铠', homeland: '瑝珑', line: '气沉丹田，心静则诸事顺遂。' },
     { id: 'calcharo', name: '卡卡罗', rarity: 5, element: '导电', weapon: '长刃', line: '接下的委托，雷声必定送达。' },
-    { id: 'xiangli-yao', name: '相里要', rarity: 5, element: '导电', weapon: '臂铠', homeland: '瑝珑', line: '推演千遍不厌，机关终有解法。' },
     // 四星
     { id: 'chixia', name: '炽霞', rarity: 4, element: '热熔', weapon: '佩枪', homeland: '瑝珑', line: '巡街的火花，今日也照常热闹。' },
     { id: 'yangyang', name: '秧秧', rarity: 4, element: '气动', weapon: '迅刀', homeland: '瑝珑', line: '听一阵好风，烦恼随之散去。' },
