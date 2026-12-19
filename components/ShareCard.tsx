@@ -1,253 +1,310 @@
 'use client';
 
-import { forwardRef } from 'react';
-import { Flame, Wind, Zap, Snowflake, Radio, Atom, Sparkles, Star } from 'lucide-react';
-import { DailyFortuneData, WutheringElement } from '@/lib/dailyLuck';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Copy, Download, Link2, Share2 } from 'lucide-react';
+import { directions, hours, type FortuneReport } from '@/lib/contract';
+import type { GachaResult } from '@/lib/dailyLuck';
+import { reportUrl } from '@/lib/record';
+import type { Resonator } from '@/lib/resonators';
+import { scenes } from '@/lib/scenes';
 
-interface ShareCardProps {
-    fortune: DailyFortuneData;
-    pullStats: {
-        star5: number;
-        star4: number;
-        star3: number;
-    };
+interface ShareProps {
+    report: FortuneReport;
+    nickname: string;
+    results: GachaResult[];
+    /** 命定共鸣者写进战绩与签笺；本命写进链接，好友打开看到同一位命定共鸣者。 */
+    destiny?: Resonator;
+    bond?: readonly string[];
+    meetings?: number;
 }
 
-// 属性图标映射
-const elementIcons: Record<WutheringElement, React.ReactNode> = {
-    '热熔': <Flame size={28} color="#f97316" />,
-    '衍射': <Radio size={28} color="#facc15" />,
-    '气动': <Wind size={28} color="#34d399" />,
-    '冷凝': <Snowflake size={28} color="#22d3ee" />,
-    '导电': <Zap size={28} color="#c084fc" />,
-    '湮灭': <Atom size={28} color="#ec4899" />,
-};
+function useClipboard() {
+    const note = useId();
+    const field = useRef<HTMLTextAreaElement>(null);
+    const attempt = useRef(0);
+    const [status, setStatus] = useState('');
+    const [manual, setManual] = useState<{ text: string }>();
 
-// 属性颜色
-const elementColors: Record<WutheringElement, string> = {
-    '热熔': '#f97316',
-    '衍射': '#facc15',
-    '气动': '#34d399',
-    '冷凝': '#22d3ee',
-    '导电': '#c084fc',
-    '湮灭': '#ec4899',
-};
+    useEffect(() => {
+        if (!manual) return;
+        field.current?.focus();
+        field.current?.select();
+    }, [manual]);
 
-const ShareCard = forwardRef<HTMLDivElement, ShareCardProps>(({ fortune, pullStats }, ref) => {
-    const date = new Date().toLocaleDateString('zh-CN', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-    });
+    async function copy(text: string, label: string) {
+        const current = ++attempt.current;
+        setManual(undefined);
+        setStatus('');
+        try {
+            await navigator.clipboard.writeText(text);
+            if (current === attempt.current) setStatus(label + '已复制');
+        } catch {
+            if (current !== attempt.current) return;
+            setManual({ text });
+            setStatus('无法写入剪贴板，请手动复制下方内容。');
+        }
+    }
 
-    const isHighScore = fortune.luckScore >= 75;
-    const elementColor = elementColors[fortune.luckyElement];
+    const feedback = <>
+        <p role="status" id={note}>{status}</p>
+        {manual && <textarea ref={field} readOnly rows={4} value={manual.text} aria-label="手动复制内容"
+            aria-describedby={note} onFocus={event => event.target.select()} />}
+    </>;
+    return { copy, feedback };
+}
+
+export function CompareLink({ report, bond }: { report: FortuneReport; bond?: readonly string[] }) {
+    if (!report.comparison) return null;
+    const href = reportUrl({ ...report, compare: report.comparison.uid, bond });
+    return <CompareButton key={href} href={href} />;
+}
+
+function CompareButton({ href }: { href: string }) {
+    const privacy = useId();
+    const { copy, feedback } = useClipboard();
+    return <div className="fortune-share fortune-share-compare">
+        <button type="button" className="small-action" aria-describedby={privacy}
+            onClick={() => copy(window.location.origin + href, '对比链接')}>
+            <Link2 size={15} aria-hidden="true" />复制对比链接
+        </button>
+        <p id={privacy}>对比链接含双方 UID，请先征得好友同意。</p>
+        {feedback}
+    </div>;
+}
+
+type Preview = { url: string; name: string; mobile: boolean; file?: File };
+
+const printScale = 2;
+
+async function decodeLandscape(card: HTMLElement, scene: FortuneReport['scene']) {
+    const visible = card.closest('.experience')?.querySelector<HTMLImageElement>('.scenic-bg img');
+    const base = new URL(`/scenes/${scene}`, window.location.href).href;
+    const wide = base + '.webp';
+    // 页面上的横图可能是 AVIF 或 WebP，任一已解码都直接复用
+    const shown = visible && [wide, base + '.avif'].includes(visible.currentSrc) && visible.naturalWidth;
+    const image = shown ? visible : new Image();
+    if (image !== visible) image.src = wide;
+
+    let timer: number | undefined;
+    const timeout = new Promise<never>((_, reject) => { timer = window.setTimeout(reject, 5000); });
+    try {
+        await Promise.race([image.decode(), timeout]);
+        return image;
+    } catch {
+        // 竖屏弱网下复用页面已加载的同场景图片，不再发起备用请求。
+        if (image !== visible) image.removeAttribute('src');
+        if (!visible || image === visible) return;
+        // 横图提前失败时，竖图可能尚未解码。两张图共用同一时间上限。
+        if (!visible.complete) {
+            try { await Promise.race([visible.decode(), timeout]); } catch { return; }
+        }
+        if (!visible.naturalWidth) return;
+        return visible;
+    } finally {
+        window.clearTimeout(timer);
+    }
+}
+
+// html2canvas 会跳过请求失败的背景。直接传入已解码的像素，避免截图时再次联网取图。
+function drawLandscape(card: HTMLElement, image: HTMLImageElement) {
+    const frame = card.querySelector<HTMLElement>('.fortune-print-landscape')!;
+    const layer = card.ownerDocument.createElement('canvas');
+    layer.width = frame.clientWidth * printScale;
+    layer.height = frame.clientHeight * printScale;
+    layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    const ctx = layer.getContext('2d');
+    if (!ctx || !layer.width || !layer.height || !image.naturalWidth) throw new Error('无法绘制签笺背景');
+    // 保持原背景的 cover 裁剪和 50% 42% 取景，覆盖层与文字仍由原样式绘制。
+    const scale = Math.max(layer.width / image.naturalWidth, layer.height / image.naturalHeight);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    ctx.drawImage(image, (layer.width - width) / 2, (layer.height - height) * .42, width, height);
+    frame.prepend(layer);
+}
+
+function download({ url, name }: Preview) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+}
+
+function shareableFile(png: Blob, name: string) {
+    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || typeof File === 'undefined') return;
+    try {
+        const file = new File([png], name, { type: 'image/png' });
+        return navigator.canShare({ files: [file] }) ? file : undefined;
+    } catch {
+        // 部分内嵌浏览器具备 Web Share 接口，但不支持文件。
+        return;
+    }
+}
+
+export default function ShareActions(props: ShareProps) {
+    const { report, nickname, bond } = props;
+    // 对比中的个人分享也只包含本人 UID。本命改变时链接随之改变，签笺预览重新绘制。
+    const href = reportUrl({ ...report, compare: undefined, bond });
+    return <SharePanel key={href + ':' + nickname} {...props} href={href} />;
+}
+
+function SharePanel({ report, nickname, results, href, destiny, meetings = 0 }: ShareProps & { href: string }) {
+    const card = useRef<HTMLDivElement>(null);
+    const saveButton = useRef<HTMLButtonElement>(null);
+    const privacy = useId();
+    const { copy, feedback } = useClipboard();
+    const [saving, setSaving] = useState(false);
+    const [notice, setNotice] = useState('');
+    const [preview, setPreview] = useState<Preview>();
+    const scene = scenes[report.scene];
+    const { verse } = report;
+    const date = report.date.replaceAll('-', '.');
+    const player = nickname.trim() || '漂泊者';
+    const stars = (rarity: number) => results.filter(item => item.rarity === rarity).length;
+    const pulls = `模拟 ${results.length} 抽 · ${stars(5)} 金 ${stars(4)} 紫`;
+    const title = `第 ${report.verseNumber} 签 · ${verse.title}`;
+    const record = [
+        `听潮问签 · ${scene.name} · ${date}`,
+        `${player} 抽得${title}，${report.score} 分 · ${report.level}`,
+        verse.poem,
+        `${directions[report.direction]} · ${hours[report.hour]}时 · 幸运属性 ${report.luckyElement}`,
+        destiny && `命定共鸣者 ${destiny.name}${meetings ? ` · 本命相逢 ${meetings} 次` : ''}`,
+        `${pulls}（仅供娱乐）`,
+    ].filter(Boolean).join('\n');
+
+    useEffect(() => () => {
+        if (preview) URL.revokeObjectURL(preview.url);
+    }, [preview]);
+
+    async function save() {
+        const source = card.current;
+        if (!source || saving) return;
+        if (preview) {
+            download(preview);
+            setNotice('已重新请求下载签笺。');
+            return;
+        }
+        setSaving(true);
+        setNotice('正在绘制签笺…');
+        try {
+            const [{ default: html2canvas }, landscape] = await Promise.all([
+                import('html2canvas'), decodeLandscape(source, report.scene), document.fonts.ready,
+            ]);
+            if (!source.isConnected) return;
+            if (!landscape) {
+                setNotice('场景图加载失败，请检查网络后重试。');
+                return;
+            }
+            const canvas = await html2canvas(source, {
+                scale: printScale,
+                backgroundColor: '#0b191e',
+                logging: false,
+                imageTimeout: 5000,
+                ignoreElements: el => el.matches('.scenic-bg, .postcard, .score-sheet'),
+                // 移到克隆文档根部，消除窄屏裁剪、祖先的变换和入场动画。
+                onclone(doc, element) {
+                    doc.body.appendChild(element);
+                    element.style.display = 'block';
+                    drawLandscape(element, landscape);
+                },
+            });
+            const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+            if (!source.isConnected) return;
+            if (!png) throw new Error('无法生成 PNG');
+            const name = `听潮问签-${scene.name}-${report.date}.png`;
+            const mobile = window.matchMedia('(max-width: 800px), (pointer: coarse)').matches;
+            const result = { name, mobile, file: shareableFile(png, name), url: URL.createObjectURL(png) };
+            setPreview(result);
+            download(result);
+            setNotice(mobile ? '签笺已生成，也可长按图片保存。' : '签笺已生成，可展开预览重新下载。');
+        } catch {
+            setNotice('签笺生成失败，请重试或复制文字战绩。');
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    // 独立点击触发系统面板，保留浏览器要求的用户手势。只传图片。
+    async function share() {
+        if (!preview?.file) return;
+        try {
+            await navigator.share({ files: [preview.file] });
+            setNotice('已交给系统分享。');
+        } catch (error) {
+            setNotice(error instanceof DOMException && error.name === 'AbortError'
+                ? '已取消分享。' : '系统分享不可用，请直接下载签笺。');
+        }
+    }
 
     return (
-        <div
-            ref={ref}
-            style={{
-                width: '420px',
-                padding: '32px',
-                background: 'linear-gradient(145deg, #1a1a2e 0%, #0f0f1a 50%, #0a0a12 100%)',
-                borderRadius: '24px',
-                fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif',
-                color: '#ffffff',
-                position: 'absolute',
-                left: '-9999px',
-                top: '-9999px',
-            }}
-        >
-            {/* 顶部标题 */}
-            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-                <div style={{
-                    fontSize: '14px',
-                    color: 'rgba(255,255,255,0.4)',
-                    letterSpacing: '4px',
-                    marginBottom: '8px'
-                }}>
-                    鸣潮运势检测仪
-                </div>
-                <div style={{
-                    fontSize: '12px',
-                    color: 'rgba(255,255,255,0.3)'
-                }}>
-                    {date}
-                </div>
+        <div className="fortune-share">
+            <div className="fortune-share-buttons">
+                <button type="button" onClick={() => copy(record, '战绩')} aria-describedby={privacy}>
+                    <Copy size={15} aria-hidden="true" />复制战绩
+                </button>
+                <button ref={saveButton} type="button" onClick={save} aria-disabled={saving} aria-describedby={privacy}>
+                    <Download size={15} aria-hidden="true" />{saving ? '绘制中…' : '保存签笺'}
+                </button>
+                <button type="button" onClick={() => copy(window.location.origin + href, '链接')} aria-describedby={privacy}>
+                    <Link2 size={15} aria-hidden="true" />复制链接
+                </button>
             </div>
+            <p id={privacy}>链接仅含本人 UID，战绩和签笺{nickname.trim() ? '仅显示昵称' : '不含 UID'}。</p>
+            {feedback}
+            <p role="status">{notice}</p>
+            {preview && (
+                <details open={preview.mobile} className="fortune-share-preview">
+                    <summary>预览签笺</summary>
+                    <div className="fortune-share-options">
+                        <a href={preview.url} download={preview.name}><Download size={15} aria-hidden="true" />重新下载</a>
+                        {preview.file && <button type="button" aria-describedby={privacy} onClick={share}>
+                            <Share2 size={15} aria-hidden="true" />系统分享
+                        </button>}
+                    </div>
+                    {/* 本地生成的 PNG，保留原图方便长按保存。 */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={preview.url} alt={`${scene.name} · ${title} · ${report.score} 分 · ${verse.poem}`}
+                        onLoad={event => {
+                            // 生成期间用户已滚走时保持阅读位置。
+                            const rect = saveButton.current?.getBoundingClientRect();
+                            if (preview.mobile && rect && rect.top > 0 && rect.bottom <= window.innerHeight) {
+                                event.currentTarget.closest('details')?.scrollIntoView({block: 'nearest'});
+                            }
+                        }}/>
+                </details>
+            )}
 
-            {/* 分数区域 */}
-            <div style={{
-                background: 'rgba(255,255,255,0.03)',
-                borderRadius: '20px',
-                padding: '24px',
-                marginBottom: '20px',
-                border: '1px solid rgba(255,255,255,0.05)',
-            }}>
-                <div style={{ textAlign: 'center' }}>
-                    <div style={{
-                        fontSize: '72px',
-                        fontWeight: '800',
-                        color: isHighScore ? '#d4af37' : '#ffffff',
-                        lineHeight: '1',
-                        textShadow: isHighScore ? '0 0 30px rgba(212,175,55,0.5)' : 'none',
-                    }}>
-                        {fortune.luckScore}
+            <div aria-hidden="true" className="fortune-print" ref={card}>
+                <div className="fortune-print-landscape">
+                    <div className="fortune-print-header">
+                        <div className="fortune-print-sign">听潮<br/>问签</div>
+                        <div>WutherLuck<br /><span>潮起有时，万象有声</span></div>
+                        <div>{date}<br /><span>{report.ganzhi}日 · {report.term}</span></div>
                     </div>
-                    <div style={{
-                        fontSize: '14px',
-                        color: 'rgba(255,255,255,0.4)',
-                        marginTop: '4px'
-                    }}>
-                        / 100
+                    <div className="fortune-print-location">
+                        <div style={{ color: scene.accent }}>{scene.region}</div>
+                        <div>{scene.name}</div>
                     </div>
-                    <div style={{
-                        marginTop: '16px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '8px 20px',
-                        background: isHighScore ? 'rgba(212,175,55,0.15)' : 'rgba(255,255,255,0.05)',
-                        borderRadius: '20px',
-                        border: isHighScore ? '1px solid rgba(212,175,55,0.3)' : '1px solid rgba(255,255,255,0.1)',
-                    }}>
-                        <Sparkles size={16} color={isHighScore ? '#d4af37' : '#888'} />
-                        <span style={{
-                            fontSize: '14px',
-                            color: isHighScore ? '#d4af37' : 'rgba(255,255,255,0.6)',
-                            fontWeight: '600'
-                        }}>
-                            {fortune.luckLevel}
-                        </span>
+                    <div className="fortune-print-ring">
+                        <div>{report.score}</div>
+                        <span>{report.level}</span>
                     </div>
                 </div>
-            </div>
-
-            {/* 幸运属性 + 模拟统计 */}
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '12px',
-                marginBottom: '20px',
-            }}>
-                {/* 幸运属性 */}
-                <div style={{
-                    background: 'rgba(255,255,255,0.03)',
-                    borderRadius: '16px',
-                    padding: '16px',
-                    border: '1px solid rgba(255,255,255,0.05)',
-                }}>
-                    <div style={{
-                        fontSize: '11px',
-                        color: 'rgba(255,255,255,0.4)',
-                        marginBottom: '12px',
-                        letterSpacing: '2px'
-                    }}>
-                        幸运属性
+                <div className="fortune-print-body">
+                    <div className="fortune-print-title">第 {report.verseNumber} 签 · {report.affinityLabel}</div>
+                    <div className="fortune-print-name">{verse.title}</div>
+                    <div className="fortune-print-poem">{verse.poem}</div>
+                    <div className="fortune-print-gloss">{verse.meaning}</div>
+                    <div className="fortune-print-facts">
+                        <div>方位<span>{directions[report.direction]}</span></div>
+                        <div>时辰<span>{hours[report.hour]}时</span></div>
+                        <div>幸运属性<span>{report.luckyElement}</span></div>
+                        {destiny && <div>命定<span>{destiny.name}</span></div>}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div style={{
-                            width: '44px',
-                            height: '44px',
-                            background: 'rgba(0,0,0,0.3)',
-                            borderRadius: '12px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}>
-                            {elementIcons[fortune.luckyElement]}
-                        </div>
-                        <span style={{
-                            fontSize: '20px',
-                            fontWeight: '700',
-                            color: elementColor
-                        }}>
-                            {fortune.luckyElement}
-                        </span>
-                    </div>
+                    <div className="fortune-print-results">{pulls}</div>
+                    <div className="fortune-print-footer"><span>{player}</span>鸣潮同人 · 仅供娱乐</div>
                 </div>
-
-                {/* 模拟统计 */}
-                <div style={{
-                    background: 'rgba(255,255,255,0.03)',
-                    borderRadius: '16px',
-                    padding: '16px',
-                    border: '1px solid rgba(255,255,255,0.05)',
-                }}>
-                    <div style={{
-                        fontSize: '11px',
-                        color: 'rgba(255,255,255,0.4)',
-                        marginBottom: '12px',
-                        letterSpacing: '2px'
-                    }}>
-                        模拟70抽
-                    </div>
-                    <div style={{ display: 'flex', gap: '12px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <Star size={14} fill="#d4af37" color="#d4af37" />
-                            <span style={{ color: '#d4af37', fontWeight: '700', fontSize: '16px' }}>
-                                {pullStats.star5}
-                            </span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <Star size={14} fill="#a855f7" color="#a855f7" />
-                            <span style={{ color: '#a855f7', fontWeight: '700', fontSize: '16px' }}>
-                                {pullStats.star4}
-                            </span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <Star size={14} fill="#6b7280" color="#6b7280" />
-                            <span style={{ color: '#6b7280', fontWeight: '700', fontSize: '16px' }}>
-                                {pullStats.star3}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* 今日建议 */}
-            <div style={{
-                background: 'linear-gradient(135deg, rgba(212,175,55,0.1) 0%, rgba(212,175,55,0.02) 100%)',
-                borderRadius: '16px',
-                padding: '16px',
-                border: '1px solid rgba(212,175,55,0.15)',
-                marginBottom: '24px',
-            }}>
-                <div style={{
-                    fontSize: '11px',
-                    color: 'rgba(212,175,55,0.6)',
-                    marginBottom: '8px',
-                    letterSpacing: '2px'
-                }}>
-                    今日建议
-                </div>
-                <div style={{
-                    fontSize: '14px',
-                    color: 'rgba(255,255,255,0.8)',
-                    lineHeight: '1.6'
-                }}>
-                    {fortune.recommendation}
-                </div>
-            </div>
-
-            {/* 底部水印 */}
-            <div style={{
-                textAlign: 'center',
-                paddingTop: '16px',
-                borderTop: '1px solid rgba(255,255,255,0.05)',
-            }}>
-                <div style={{
-                    fontSize: '11px',
-                    color: 'rgba(255,255,255,0.25)',
-                    letterSpacing: '1px'
-                }}>
-                    鸣潮运势检测仪 · 仅供娱乐
-                </div>
+                <div className="fortune-print-frame" />
             </div>
         </div>
     );
-});
-
-ShareCard.displayName = 'ShareCard';
-
-export default ShareCard;
+}

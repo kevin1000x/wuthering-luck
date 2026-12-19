@@ -1,20 +1,13 @@
-角色图片投放说明 / Character Image Drop-in Guide
-================================================
+共鸣者立绘素材清单
+====================
 
-抽卡结果卡片会按以下路径加载角色立绘：
+当前未收录第三方角色图片。模拟结果会以角色首字印章显示。
 
-    public/characters/{slug}.png
+新增素材时，请先确认网站用途的授权范围和署名要求，将压缩后的竖版图片
+放入 public/characters/，建议采用至少 240 × 320 的 WebP，人物居中偏上。
+在 lib/portraits.ts 的 portraits 中按 slug 登记文件名、来源网址及授权依据。
+如有公开署名要求，请同时将对应信息补充至本站的素材说明。
+仅放入文件而不登记不会触发加载。
 
-例如：public/characters/jinhsi.png 显示今汐。
-
-slug 对照表见 lib/dailyLuck.ts 中的 UP_FIVE_STAR_POOL /
-OFF_BANNER_FIVE_STAR_POOL / FOUR_STAR_POOL（键为中文角色名，
-值为文件名 slug）。
-
-要求：
-- 建议 240x320 以上的竖版 PNG，人物头部居中偏上
-  （CSS 使用 object-cover object-top 裁切）
-- 图片仅在本地渲染，不会上传到任何服务器
-- 未提供图片时自动使用渐变占位头像（名字首字），不会报错
-
-注意：请自行确认图片素材的使用许可（游戏美术版权归库洛游戏所有）。
+slug 以 lib/dailyLuck.ts 中的角色映射为准。今汐为 jinhsi，
+卡提希娅为 cartethyia。请勿为添加图片而改变卡池顺序。

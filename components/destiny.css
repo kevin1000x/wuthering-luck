@@ -1,0 +1,399 @@
+/* 命定共鸣者与本命。朱印只此一枚，金色仍以细线出现；稀有度沿用 details.css 的 --rarity。 */
+.destiny-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(26px, 4.6vw, 58px);
+    margin: 18px 0 4px;
+    padding: clamp(24px, 3.2vw, 36px) clamp(24px, 4.6vw, 54px);
+    border: 1px solid var(--gold-hair);
+    border-radius: 4px;
+    background:
+        radial-gradient(ellipse 46% 120% at 12% 50%, #a8382a26, transparent 70%),
+        linear-gradient(100deg, #0a1d30, #061524 72%);
+}
+
+/* 名字身后的大字水印，与印面同字。 */
+.destiny-card::before {
+    content: attr(data-glyph);
+    position: absolute;
+    z-index: -1;
+    left: 46%;
+    top: 50%;
+    transform: translate(-50%, -54%);
+    font: 600 clamp(170px, 21vw, 270px)/1 var(--serif);
+    color: var(--gold);
+    opacity: .04;
+    pointer-events: none;
+}
+
+.destiny-card::after {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 1px solid #edcf9222;
+    border-radius: 2px;
+    pointer-events: none;
+}
+
+.destiny-seal {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(108px, 11.5vw, 142px);
+    aspect-ratio: 1;
+    font: 600 clamp(58px, 6.4vw, 80px)/1 var(--serif);
+    color: #fff1d0;
+    background:
+        radial-gradient(circle at 26% 20%, #c64d37, transparent 60%),
+        radial-gradient(circle at 78% 84%, #862a1f, transparent 56%),
+        #a8382a;
+    border-radius: 12px 7px 14px 8px;
+    box-shadow: inset 0 0 0 4px #a8382a, inset 0 0 0 5.5px #ffdaa4ad, 0 16px 38px #0009;
+    outline: 1px solid var(--rarity);
+    outline-offset: 8px;
+    transform: rotate(-4deg);
+}
+
+.destiny-seal span { text-shadow: 0 2px 0 #6a1c13; transform: translateY(-.02em); }
+
+/* 落印时向外散开的一圈印泥。 */
+.destiny-seal::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    border: 1px solid #ef8a72;
+    border-radius: 18px 12px 20px 13px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.destiny-kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 11px;
+    font-size: 13px;
+    letter-spacing: .16em;
+    color: var(--accent);
+}
+
+.destiny-kicker i { width: 4px; height: 4px; background: var(--gold); transform: rotate(45deg); opacity: .7; }
+.destiny-stars { color: var(--rarity); letter-spacing: .06em; }
+
+.destiny-name {
+    margin: 6px 0 8px;
+    font: 600 clamp(32px, 3.5vw, 48px)/1.25 var(--serif);
+    letter-spacing: .18em;
+    color: #ffe6b2;
+}
+
+/* 签语竖排：每个分句一行，从右向左读，左侧一道金线与名字隔开。 */
+.destiny-line {
+    writing-mode: vertical-rl;
+    /* 竖排是正交流，行高不定时会按视口高度排版；按文字本身的长度收住。 */
+    inline-size: max-content;
+    padding: 2px 0 2px clamp(18px, 2.4vw, 30px);
+    border-left: 1px solid var(--gold-hair);
+    font: 600 clamp(17px, 1.6vw, 21px)/1.9 var(--serif);
+    letter-spacing: .24em;
+    color: #f0ecdc;
+}
+
+.destiny-line span { display: block; }
+.destiny-line span + span { margin-block-start: .7em; }
+
+.destiny-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+    list-style: none;
+}
+
+.destiny-reasons li {
+    padding: 0 9px;
+    font-size: 13px;
+    line-height: 26px;
+    color: #dfe7ee;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: #ffffff06;
+}
+
+.destiny-reasons li[data-kind="bond"] { color: #ffcab0; border-color: #eea28baf; background: #a84e314f; }
+.destiny-reasons li[data-kind="met"] { color: var(--gold); border-color: var(--gold-hair); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .destiny-card[data-reveal="pending"] .destiny-seal { opacity: 0; transform: rotate(-14deg) scale(1.5); }
+    .destiny-card[data-reveal="pending"] :is(.destiny-copy > *, .destiny-line span) { opacity: 0; }
+    .destiny-card[data-reveal="shown"] .destiny-seal { animation: seal-press .74s cubic-bezier(.2, .9, .25, 1.12) both; }
+    .destiny-card[data-reveal="shown"] .destiny-seal::after { animation: ink-ring .9s .34s ease-out; }
+    .destiny-card[data-reveal="shown"] .destiny-copy > * { animation: destiny-rise .55s .28s ease-out both; }
+    .destiny-card[data-reveal="shown"] .destiny-copy > :nth-child(2) { animation-delay: .38s; }
+    .destiny-card[data-reveal="shown"] .destiny-copy > :nth-child(3) { animation-delay: .5s; }
+    /* 竖排签语一行一行落墨。 */
+    .destiny-card[data-reveal="shown"] .destiny-line span { animation: ink-in .8s .6s ease-out both; }
+    .destiny-card[data-reveal="shown"] .destiny-line span + span { animation-delay: .9s; }
+}
+
+@keyframes ink-in { from { opacity: 0; filter: blur(3px); clip-path: inset(0 0 100% 0); } to { opacity: 1; filter: none; clip-path: inset(0); } }
+
+@keyframes seal-press {
+    from { opacity: 0; transform: rotate(-14deg) scale(1.5); filter: blur(2px); }
+    55% { opacity: 1; transform: rotate(-3deg) scale(.94); filter: none; }
+    to { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+
+@keyframes ink-ring {
+    from { opacity: .75; transform: scale(.82); }
+    to { opacity: 0; transform: scale(1.32); }
+}
+
+@keyframes destiny-rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* 本命栏 */
+.bond-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 26px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.bond-head { display: grid; gap: 2px; font: 600 16px/1.4 var(--serif); letter-spacing: .12em; color: #f8f4e9; }
+.bond-head small { font: 12px/1.4 system-ui, sans-serif; letter-spacing: .04em; color: var(--muted); }
+
+.bond-list {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    min-width: 0;
+    list-style: none;
+}
+
+.bond-list li { display: flex; align-items: center; gap: 12px; color: var(--rarity); }
+.bond-list b { display: block; font: 500 15px/1.35 var(--serif); letter-spacing: .06em; color: #f4f3f0; }
+.bond-list small { font-size: 12px; color: var(--muted); }
+.bond-list li[data-met] small { color: #ffcab0; }
+.bond-empty { flex: 1; min-width: min(100%, 260px); font-size: 14px; line-height: 1.75; color: var(--muted); }
+.bond-strip .small-action { margin-left: auto; }
+.bond-notice:empty { display: none; }
+.destiny .bond-notice { margin: 10px 0 0; font-size: 13px; color: var(--accent); }
+
+.bond-seal {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    font: 600 20px/1 var(--serif);
+    color: var(--rarity);
+    border: 1px solid;
+    border-radius: 8px 5px 7px 4px;
+    outline: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+    outline-offset: 2px;
+    transform: rotate(-5deg);
+}
+
+/* 七十连：与本命相逢的那一抽 */
+.pull-overview .pull-bond { margin-right: auto; color: #ffcab0; }
+.frequencies i[data-bond] { background: #ff9d85; opacity: 1; box-shadow: 0 0 7px #ff7b5f99; }
+.pull-wave button[data-bond]:not([aria-pressed="true"]) { border-color: #eea28b66; }
+.pull-draws li[data-bond] {
+    border-color: #eea28b;
+    box-shadow: inset 0 0 0 1px #eea28b40, 0 0 18px #b53d2b40;
+    background:
+        radial-gradient(ellipse at 50% 20%, #b53d2b38, transparent 78%),
+        rgb(0 0 0 / .2);
+}
+/* 竖排朱签贴在左缘中部，避开左上抽次与右上 UP。 */
+.pull-draws li[data-bond]::after,
+.pull-draws[data-filter="group"] li[data-bond]::after {
+    content: "本命";
+    display: block;
+    writing-mode: vertical-rl;
+    top: 50%;
+    left: 0;
+    width: auto;
+    height: auto;
+    padding: 5px 2px 4px 3px;
+    font: 600 10px/1 var(--serif);
+    letter-spacing: .14em;
+    color: #fff1d0;
+    background: #b53d2b;
+    border-radius: 0 3px 3px 0;
+    box-shadow: 1px 0 6px #0006;
+    opacity: 1;
+    transform: translateY(-64%);
+}
+
+/* 选择本命的对话框 */
+.wl-modal:has(.bond-picker) { width: min(94vw, 620px); }
+.bond-slots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 14px 0 18px;
+    list-style: none;
+}
+
+.bond-slots li { display: flex; min-height: 60px; }
+.bond-slots button, .bond-slot-empty {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    text-align: left;
+}
+
+.bond-slots button { color: var(--rarity); border: 1px solid #eea28b8c; background: #a84e3126; }
+.bond-slots button:hover { border-color: #ffb4ac; background: #a84e3140; }
+.bond-slots button svg { margin-left: auto; color: var(--muted); }
+.bond-slot-name { display: grid; min-width: 0; font: 500 15px/1.3 var(--serif); color: #f4f3f0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bond-slot-name small { font: 11px/1.4 system-ui, sans-serif; color: #ffcab0; letter-spacing: .06em; }
+.bond-slot-empty { color: var(--muted); font-size: 13px; letter-spacing: .06em; border: 1px dashed #bacad759; }
+.bond-slot-empty i {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    font: 600 16px/1 var(--serif);
+    font-style: normal;
+    border: 1px dashed currentColor;
+    border-radius: 7px 5px 6px 4px;
+    opacity: .8;
+}
+
+.bond-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.bond-filter button {
+    min-height: 38px;
+    padding: 0 13px;
+    font-size: 13px;
+    letter-spacing: .06em;
+    color: var(--muted);
+    border: 1px solid #ffffff1f;
+    border-radius: 3px;
+}
+
+.bond-filter button:hover { color: #fff; }
+.bond-filter button[aria-pressed="true"] {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.bond-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 8px;
+    list-style: none;
+}
+
+.bond-grid button {
+    position: relative;
+    width: 100%;
+    min-height: 64px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 10px;
+    padding: 10px 9px 10px 11px;
+    text-align: left;
+    color: var(--rarity);
+    border: 1px solid #d5dbe730;
+    border-radius: 3px;
+    background: #96bded08;
+    outline-offset: 1px;
+}
+
+.bond-grid .bond-seal { grid-row: span 2; width: 31px; height: 31px; font-size: 18px; }
+.bond-grid b {
+    align-self: end;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 500 15px/1.35 var(--serif);
+    color: #f4f3f0;
+}
+
+.bond-grid small { align-self: start; font-size: 11px; line-height: 1.5; color: var(--muted); white-space: nowrap; }
+.bond-grid button:hover { border-color: var(--accent); }
+.bond-grid button[aria-pressed="true"] { border-color: #eea28b; background: #a84e3133; box-shadow: inset 0 0 0 1px #eea28b4d; }
+.bond-grid button[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.bond-grid button[aria-disabled="true"]:hover { border-color: #d5dbe730; }
+.bond-rank {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    font: 600 13px/1 var(--serif);
+    font-style: normal;
+    color: #fff1d0;
+    background: #b53d2b;
+    border-radius: 0 3px 0 7px;
+}
+
+.bond-grid em {
+    position: absolute;
+    right: 7px;
+    bottom: 6px;
+    font: 10px/1 system-ui, sans-serif;
+    font-style: normal;
+    letter-spacing: .05em;
+    color: var(--muted);
+    opacity: .85;
+}
+
+.bond-note { min-height: 1.7em; margin-top: 10px; font-size: 13px; line-height: 1.7; color: var(--accent); }
+.bond-picker .hint + .hint { margin-top: 0; }
+/* 列表很长时按钮贴在对话框底部；抵消 .modal-sheet 的底部留白。 */
+.bond-actions {
+    position: sticky;
+    bottom: -28px;
+    margin: 6px -26px -28px;
+    padding: 16px 26px 24px;
+    background: linear-gradient(#0a1b2c00, #0a1b2c 24%);
+}
+
+.bond-actions .invoke:disabled { cursor: default; filter: saturate(.5) brightness(.75); }
+
+@media (max-width: 800px) {
+    /* 窄屏单列：印、属性、名字、签语、缘由。 */
+    .destiny-card { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 0; padding: 28px 18px 24px; }
+    .destiny-card::before { left: 50%; top: auto; bottom: -.18em; transform: translateX(-50%); font-size: 210px; }
+    .destiny-copy { display: contents; }
+    .destiny-seal { width: 104px; margin-bottom: 22px; font-size: 56px; outline-offset: 6px; }
+    .destiny-kicker { order: 1; justify-content: center; }
+    .destiny-name { order: 2; margin: 4px 0 6px; letter-spacing: .14em; }
+    .destiny-line { order: 3; writing-mode: horizontal-tb; inline-size: auto; padding: 0; border: 0; line-height: 1.75; letter-spacing: .06em; }
+    .destiny-line span { display: inline; }
+    .destiny-reasons { order: 4; justify-content: center; }
+    .bond-strip { flex-direction: column; align-items: stretch; gap: 12px; }
+    .bond-head { grid-auto-flow: column; justify-content: space-between; align-items: baseline; }
+    .bond-list { gap: 10px 20px; }
+    .bond-strip .small-action { margin-left: 0; }
+}
+
+@media (max-width: 540px) {
+    .pull-draws[data-filter="group"] li[data-bond]::after { padding: 4px 1px 3px 2px; font-size: 9px; letter-spacing: .06em; }
+    .bond-slots { gap: 5px; }
+    .bond-slots button, .bond-slot-empty { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; text-align: center; }
+    .bond-slots button svg { display: none; }
+    .bond-slot-name { text-align: center; font-size: 14px; }
+    .bond-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .bond-grid button { padding: 9px 8px; column-gap: 8px; }
+}

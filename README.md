@@ -1,282 +1,100 @@
-# 🌊 鸣潮运势检测器 | Wuthering Waves Fortune Detector
+# 听潮问签 · WutherLuck
 
-[English](#english) | [中文](#中文)
+给《鸣潮》玩家的每日问签小站：游历今州、玄方城、星炬学院、拉古那与七丘，定方位、择时辰，求一支今日签。
 
-<div id="中文"></div>
+非官方同人作品，仅供娱乐。无需注册，打开网页就能问签。
 
-## 📖 项目简介
+[开始问签](https://wuthering-luck.vercel.app) · [English](#english)
 
-鸣潮运势检测器是一个基于 Next.js 开发的趣味应用，为《鸣潮》游戏玩家提供每日运势预测、模拟抽卡和数据分析功能。通过输入游戏 UID，系统会生成确定性的每日运势报告，包括运势分数、幸运属性、模拟抽卡结果以及未来运势趋势预测。
+![听潮问签首页：今州夜景、八卦罗盘与五处问签地](app/opengraph-image.jpg)
 
-🌐 **在线演示**: [https://wuthering-luck.vercel.app](https://wuthering-luck.vercel.app)
+## 缘起
 
-## ✨ 功能特性
+抽卡前换个地方站一站，挑个时辰，朝某个方向再点下去，不少漂泊者都有自己的一套玄学。它改变不了概率，却让等待出金的那几秒多了点期待，群里也多了个话题。
 
-### 🎯 核心功能
-- **每日运势检测**: 基于 UID 和日期生成确定性运势分数（0-100）
-- **幸运属性推荐**: 为每日推荐最幸运的元素属性（热熔、衍射、气动、冷凝、导电、湮灭）
-- **模拟抽卡**: 70 连抽卡模拟，命中结果带角色名称与立绘展示（不消耗真实资源）
-- **运势趋势图**: 显示过去 2 天、今天和未来 4 天的运势走势
-- **ROI 分析**: 根据运势分数评估今日抽卡的投资回报率建议
+这个项目最早叫「鸣潮运势检测器」，想回答的只有一个问题：今天欧不欧。2.0 改名听潮问签，把这份玄学做成一次完整的问签：五个地区各有五行、仪式和 24 支原创签，每支签都指向游戏里的一处地点和一个小动作。揭签那一刻要有仪式感，签笺也要好看到值得发给朋友。
 
-### 🎨 界面特色
-- 深色主题配合游戏《鸣潮》风格
-- 玻璃拟态设计 (Glassmorphism)
-- 流畅的动画效果和金色发光特效
-- 响应式设计，支持移动端和桌面端
-- 支持截图分享功能
+有几件事始终不做：不要求注册，不保存问签记录，不暗示问签能改变唤取概率，也不替你决定抽不抽。
 
-### 🔬 技术实现
-- **确定性随机数生成**: 使用 LCG（线性同余生成器）算法确保同一 UID 同一天的结果完全一致
-- **哈希种子**: 使用 djb2 变体哈希算法将 UID+日期转换为数字种子
-- **精确抽卡模拟**: 完整模拟鸣潮抽卡机制，包括软保底、硬保底和大保底系统
+## 怎么玩
 
-## 🛠️ 技术栈
+1. 输入 6–12 位数字 UID，昵称可填可不填。
+2. 选一处问签地：今州、玄方城、星炬学院、拉古那或七丘。
+3. 在罗盘上点选或拖动指针定方位，再挑一个时辰。不想选，就直接摇签。
+4. 揭签，看今天的日分、签诗和解读。若有更契合的方位与时辰，可以一键「按推荐换签」。
+5. 往下翻，还有命定共鸣者、模拟七十连、运势历和好友对比。
 
-- **框架**: [Next.js 14](https://nextjs.org/) (App Router)
-- **语言**: [TypeScript](https://www.typescriptlang.org/)
-- **样式**: [Tailwind CSS](https://tailwindcss.com/)
-- **图表**: [Recharts](https://recharts.org/)
-- **图标**: [Lucide React](https://lucide.dev/)
-- **截图**: [html2canvas](https://html2canvas.hertzen.com/)
-- **部署**: [Vercel](https://vercel.com/)
+## 五地与签文
 
-## 📦 本地开发
+| 问签地 | 五行 | 仪式 |
+| --- | --- | --- |
+| 瑝珑 · 今州 | 木 | 惊蛰启签 |
+| 瑝珑 · 玄方城 | 金 | 活字落印 |
+| 拉海洛 · 星炬学院 | 火 | 点亮星炬 |
+| 黎那汐塔 · 拉古那 | 水 | 水镜揭面 |
+| 黎那汐塔 · 七丘 | 土 | 桂冠加冕 |
 
-### 环境要求
-- Node.js 18.17 或更高版本
-- npm 或 yarn 包管理器
+每地 24 支原创签，按契合度分为天时地利、顺势而行、静候潮生三档，每档 8 支。一支签大概是这样的：
 
-### 安装步骤
+> **惊蛰开云** · 今州 · 天时地利
+>
+> 一声雷过千峰醒，万点春光入掌来。
+>
+> 等了许久的事，今天适合起个头。去边庭，把城中最高的屋脊放在画面正中，轻跳一下。
 
-1. **克隆仓库**
-   ```bash
-   git clone https://github.com/kevin1000x/wuthering-luck.git
-   cd wuthering-luck
-   ```
+地区的五行配属、仪式和签文都是本站的创作，不代表官方设定。
 
-2. **安装依赖**
-   ```bash
-   npm install
-   # 或
-   yarn install
-   ```
+## 签里还有什么
 
-3. **启动开发服务器**
-   ```bash
-   npm run dev
-   # 或
-   yarn dev
-   ```
+- **今天的运是定的。** 同一个 UID、同一天，日分和模拟七十连都不会变。换地区、方位和时辰，换的只是签文和契合度：想刷一支好签可以，好运刷不出来。
+- **日分与等级。** 0–100 分，从大凶到超吉共七级，用赤、琥珀、薄荷、金四种颜色区分。日分跟着当天的模拟七十连走：出金越多、越早、越少歪，分数越高，再按当天的日干、时节与你的个人五行生克加减。点「五行解签」能看到这一天的明细。
+- **择境换签。** 十二时辰表标出当前方位下最契合的时辰，先预览，满意了再换签。
+- **命定共鸣者。** 每天按 UID 和日期定下一位共鸣者，配一句原创签语，并写明缘由：是不是你的本命、和今天的幸运属性是否相同、七十连里有没有遇见、和问签地是否同乡。
+- **本命共鸣者。** 选出一到三位本命，命定会更常落到他们身上；七十连里遇见本命的那几抽会挂上「本命」竖签。本命只记在这台设备上，分享链接会带上，好友打开看到的命定和你一样。
+- **模拟七十连。** 每天一组固定的七十抽，带保底和角色名，可以按十连回看、只看四星以上，或者重播揭晓动画。它只是模拟，和游戏里的真实唤取无关。
+- **运势历。** 近一个月的日分排成日历，选中任意一天就能看那天的签。
+- **好友对比。** 填上朋友的 UID，看看同一天谁更欧。
+- **分享。** 复制链接、复制战绩，或保存签笺图片。手机上长按图片即可保存，支持的浏览器还能直接调起系统分享。
 
-4. **打开浏览器**
-   
-   访问 [http://localhost:3000](http://localhost:3000) 查看应用
+## 隐私
 
-### 可用命令
+- 不用注册，也没有数据库。问签结果不写入数据库，应用也不记录请求内容。
+- UID 会发送到本站用于计算，也会出现在报告链接里，所以可能留在浏览记录和托管平台的访问日志中。
+- 「复制链接」只带你自己的 UID，「复制对比链接」才会带上好友的 UID。
+- 战绩文字和签笺图片不写 UID，但会显示你设置的昵称。
+- 链接贴到社交平台时，预览统一显示首页截图，不含 UID。
+- 浏览器只记住最近 6 个 UID，可以在「最近查询」里逐条删除；昵称只在当前标签页里保留。清除站点数据即可全部移除。
+- 本命共鸣者同样只存在浏览器里，按 UID 分开记。「复制链接」会附上本命的角色代号，不含别的信息。
 
-```bash
-npm run dev      # 启动开发服务器
-npm run build    # 构建生产版本
-npm run start    # 启动生产服务器
-npm run lint     # 运行 ESLint 代码检查
+## 声明
+
+- 本站是非官方同人作品，与库洛游戏没有关联。游戏相关商标与素材的权利属于原权利人。
+- 问签与模拟抽卡只供娱乐，不能预测、也不能改变游戏里的真实唤取概率。抽不抽、抽多少，请按自己的计划来。
+
+## 出处与致谢
+
+- 文化与历法：[四川博物院的罗盘展](https://artsandculture.google.com/story/NwUh8_iOJNTQLw?hl=zh-CN)、[《易传·说卦》](https://zh.wikisource.org/zh-hans/易傳/說卦)、[五行生克](https://zyj.beijing.gov.cn/dwjlxxw/whcb/202203/t20220329_2642280.html)，以及香港天文台的[干支时辰](https://www.hko.gov.hk/sc/gts/time/stemsandbranches.htm)和[二十四节气](https://www.hko.gov.hk/sc/gts/time/24solarterms.htm)。四立之前各十八日属土，取《素问·太阴阳明论》「各十八日寄治」之说。节气与日干用 [tyme4ts](https://github.com/6tail/tyme4ts) 推算。
+- 地区与人物资料：今州有[边庭](https://www.bilibili.com/opus/945803505720885337)、[今汐](https://www.bilibili.com/opus/932359506698960902)；玄方城有[机关与园林设计访谈](https://www.guancha.cn/economy/2026_08_07_826469.shtml)、[秧秧·玄翎](https://www.taptap.cn/moment/815896824706502386)；星炬学院有[拉海洛](https://bilibili.com/opus/1150147651539304472)、[琳奈](https://taptap.cn/moment/743058845038807639)；拉古那有[拉古那城](https://www.taptap.cn/moment/621751856925769819)、[洛可可](https://www.bilibili.com/opus/1023275447176134664)；七丘有[七丘](https://taptap.cn/moment/681995671795926940)、[奥古斯塔](https://taptap.cn/moment/699210252721062581)。
+- 五地场景图由 gpt-image-2.6 生成，都是原创环境插画，建筑皆为虚构。站点图标、罗盘与地区印记为 SVG。
+- 标题字体为 [Ma Shan Zheng](https://github.com/googlefonts/mashanzheng) 子集，附 [SIL OFL 许可](public/fonts/MaShanZheng-OFL.txt)。
+- 角色资料仅用于研究。立绘未获得适用授权时，以角色首字印章代替，见[素材清单](public/characters/README.txt)和[库洛同人创作指引](https://www.kurobbs.com/mc/post/1197601312119353344)。
+- 代码以 [MIT](LICENSE) 许可开源。
+
+## 本地运行
+
+需要 Node.js 22 或 24：
+
+```sh
+npm ci
+npm run dev
 ```
 
-## 📁 项目结构
+打开 http://localhost:3000 即可，不需要数据库或环境变量。计算规则、接口、测试与部署见[开发说明](docs/DEVELOPMENT.md)。
 
-```
-wuthering-luck/
-├── app/                      # Next.js App Router 页面
-│   ├── globals.css          # 全局样式（鸣潮主题 + 动画，背景用 bg.webp）
-│   ├── layout.tsx           # 根布局
-│   └── page.tsx             # 主页面（UID 输入 + 运势仪表盘）
-├── components/              # React 组件
-│   ├── Navbar.tsx           # 导航栏
-│   ├── ScoreDisplay.tsx     # 运势分数显示
-│   ├── TrendChart.tsx       # 趋势图表
-│   ├── PullResults.tsx      # 抽卡结果卡片（角色立绘 + 渐变占位）
-│   ├── ROIAnalysis.tsx      # ROI 分析 + 玄学抽卡地点
-│   ├── ShareCard.tsx        # 分享卡片
-│   └── WaveDecoration.tsx   # 波浪装饰
-├── lib/                     # 工具库
-│   └── dailyLuck.ts         # 核心逻辑：种子 RNG + 卡池 + 保底模拟
-├── public/
-│   ├── bg.webp              # 压缩后的背景图
-│   └── characters/          # 角色立绘槽位（按 slug 投放 PNG）
-├── next.config.js
-├── tailwind.config.ts
-├── tsconfig.json
-└── package.json
-```
+## English
 
-## 🎮 使用说明
+WutherLuck (听潮问签) is an unofficial, just-for-fun fan site for Wuthering Waves. Plenty of players have a little ritual before they pull: a lucky spot, a lucky hour, a lucky direction. WutherLuck turns that into a daily fortune-stick draw. Pick one of five regions, set a direction on the compass and a two-hour period (or just shake the sticks), and draw today's slip: a score, an original verse, an in-game spot to visit and a small thing to do there.
 
-1. **输入 UID**: 在首页输入您的鸣潮游戏 UID（9位数字）
-2. **可选昵称**: 可以输入游戏昵称用于个性化显示
-3. **查看运势**: 点击"开始检测"按钮生成今日运势报告
-4. **查看分析**: 浏览运势分数、模拟抽卡结果、趋势图和 ROI 分析
-5. **分享结果**: 点击截图按钮保存并分享您的运势结果
+Your UID and the date fix your score and your 70 simulated pulls for the day. Changing the region, direction or hour only changes the verse. There is also a calendar of recent days, a friend comparison, and links, text and images to share. There is no sign-up and no database. Your UID is sent to the site to compute the reading and appears in report links, while text and image exports leave it out. Nothing here can predict or change your real pull rates.
 
-## 🔐 隐私说明
-
-运势计算完全在浏览器本地完成。默认情况下不收集、不存储、不上传任何用户数据。
-
-可选的云端同步功能（收藏 UID 跨设备）需用户主动通过邮箱魔法链接登录后才会启用，同步的数据仅有收藏的 UID 列表；未登录或未配置 Supabase 时，站点行为与纯本地应用完全一致。
-
-## 📄 许可证
-
-本项目采用 MIT 许可证 - 详见 [LICENSE](LICENSE) 文件
-
-## 🙏 致谢
-
-- 游戏《鸣潮》及其开发团队
-- Next.js 和 React 社区
-- 所有开源依赖库的贡献者
-
-## 📞 联系方式
-
-- GitHub: [@kevin1000x](https://github.com/kevin1000x)
-- 项目主页: [https://github.com/kevin1000x/wuthering-luck](https://github.com/kevin1000x/wuthering-luck)
-- 在线演示: [https://wuthering-luck.vercel.app](https://wuthering-luck.vercel.app)
-
----
-
-<div id="english"></div>
-
-## 📖 Project Overview
-
-Wuthering Waves Fortune Detector is a fun web application built with Next.js that provides daily fortune predictions, gacha simulation, and data analysis for Wuthering Waves game players. By entering your game UID, the system generates deterministic daily fortune reports including luck scores, lucky elements, simulated pull results, and future trend predictions.
-
-🌐 **Live Demo**: [https://wuthering-luck.vercel.app](https://wuthering-luck.vercel.app)
-
-## ✨ Features
-
-### 🎯 Core Features
-- **Daily Fortune Detection**: Generate deterministic fortune scores (0-100) based on UID and date
-- **Lucky Element Recommendation**: Daily lucky element recommendation (Fusion, Spectro, Aero, Glacio, Electro, Havoc)
-- **Gacha Simulation**: 70-pull gacha simulation with character names and portraits (no real resources consumed)
-- **Trend Chart**: Display fortune trends for past 2 days, today, and next 4 days
-- **ROI Analysis**: Investment return recommendations based on daily fortune scores
-
-### 🎨 UI Highlights
-- Dark theme matching Wuthering Waves game style
-- Glassmorphism design
-- Smooth animations with golden glow effects
-- Responsive design for mobile and desktop
-- Screenshot sharing functionality
-
-### 🔬 Technical Implementation
-- **Deterministic RNG**: Uses LCG (Linear Congruential Generator) algorithm ensuring consistent results for same UID on same day
-- **Hash Seeding**: Uses djb2 variant hash algorithm to convert UID+date into numeric seed
-- **Accurate Gacha Simulation**: Complete simulation of Wuthering Waves gacha mechanics including soft pity, hard pity, and guaranteed systems
-
-## 🛠️ Tech Stack
-
-- **Framework**: [Next.js 14](https://nextjs.org/) (App Router)
-- **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
-- **Charts**: [Recharts](https://recharts.org/)
-- **Icons**: [Lucide React](https://lucide.dev/)
-- **Screenshot**: [html2canvas](https://html2canvas.hertzen.com/)
-- **Deployment**: [Vercel](https://vercel.com/)
-
-## 📦 Local Development
-
-### Prerequisites
-- Node.js 18.17 or higher
-- npm or yarn package manager
-
-### Installation Steps
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/kevin1000x/wuthering-luck.git
-   cd wuthering-luck
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install
-   # or
-   yarn install
-   ```
-
-3. **Start development server**
-   ```bash
-   npm run dev
-   # or
-   yarn dev
-   ```
-
-4. **Open browser**
-   
-   Visit [http://localhost:3000](http://localhost:3000) to view the application
-
-### Available Commands
-
-```bash
-npm run dev      # Start development server
-npm run build    # Build for production
-npm run start    # Start production server
-npm run lint     # Run ESLint code check
-```
-
-## 📁 Project Structure
-
-```
-wuthering-luck/
-├── app/                      # Next.js App Router pages
-│   ├── globals.css          # Global styles
-│   ├── layout.tsx           # Root layout
-│   └── page.tsx             # Main page
-├── components/              # React components
-│   ├── ScoreDisplay.tsx     # Fortune score display
-│   ├── TrendChart.tsx       # Trend chart
-│   ├── PullResults.tsx      # Pull results display
-│   ├── ROIAnalysis.tsx      # ROI analysis
-│   ├── ShareCard.tsx        # Share card
-│   └── WaveDecoration.tsx   # Wave decoration
-├── lib/                     # Utility libraries
-│   └── dailyLuck.ts         # Core logic: seeded RNG + card pools + pity simulation
-├── public/
-│   ├── bg.webp              # Compressed background image
-│   └── characters/          # Character portrait slots (drop PNGs by slug)
-├── next.config.js          # Next.js configuration
-├── tailwind.config.ts      # Tailwind CSS configuration
-├── tsconfig.json           # TypeScript configuration
-└── package.json            # Project dependencies
-```
-
-## 🎮 How to Use
-
-1. **Enter UID**: Input your Wuthering Waves game UID (9 digits) on the homepage
-2. **Optional Nickname**: Optionally enter your game nickname for personalized display
-3. **Check Fortune**: Click "Start Detection" button to generate today's fortune report
-4. **View Analysis**: Browse fortune scores, simulated pull results, trend charts, and ROI analysis
-5. **Share Results**: Click screenshot button to save and share your fortune results
-
-## 🔐 Privacy Notice
-
-Fortune calculation runs entirely in your browser. By default, no user data is collected, stored, or uploaded.
-
-The optional cloud sync (watchlist across devices) only activates after you explicitly sign in via an email magic link; the only synced data is your saved UID list. Without signing in (or without Supabase configured), the site behaves exactly like a fully local app.
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details
-
-## 🙏 Acknowledgments
-
-- Wuthering Waves game and its development team
-- Next.js and React community
-- All open-source library contributors
-
-## 📞 Contact
-
-- GitHub: [@kevin1000x](https://github.com/kevin1000x)
-- Project Homepage: [https://github.com/kevin1000x/wuthering-luck](https://github.com/kevin1000x/wuthering-luck)
-- Live Demo: [https://wuthering-luck.vercel.app](https://wuthering-luck.vercel.app)
-
----
-
-**Disclaimer**: This is a fan-made project and is not officially affiliated with Wuthering Waves or Kuro Games. All game-related content and trademarks belong to their respective owners.
+To run it locally, use Node.js 22 or 24, then run `npm ci` and `npm run dev`. Developer notes are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Chinese).

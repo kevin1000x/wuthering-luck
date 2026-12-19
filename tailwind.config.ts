@@ -5,6 +5,7 @@ const config: Config = {
         './pages/**/*.{js,ts,jsx,tsx,mdx}',
         './components/**/*.{js,ts,jsx,tsx,mdx}',
         './app/**/*.{js,ts,jsx,tsx,mdx}',
+        './lib/**/*.ts',
     ],
     theme: {
         extend: {
@@ -18,8 +19,8 @@ const config: Config = {
                 'ww-gold-light': '#f4e5b0',
                 'ww-purple': '#9b59b6',
                 'ww-blue': '#3498db',
-                // 四级运势语义色（与 TrendChart 图例一致）：
-                // 金=超吉75+ / 薄荷=中吉50-74 / 琥珀=观望25-49 / 赤=凶<25
+                // 四级运势语义色，分档见 lib/scoreTone.ts（与等级边界一致）：
+                // 金=大吉/超吉 75+ / 薄荷=小吉/中吉 40-74 / 琥珀=平 25-39 / 赤=凶 <25
                 'ww-mint': '#34d399',
                 'ww-amber': '#fbbf24',
                 'ww-danger': '#f87171',

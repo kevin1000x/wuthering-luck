@@ -1,7 +1,8 @@
 /**
- * 每日运势工具库
- * 使用 SHA-256 哈希生成确定性种子
+ * 每日基础值与七十连。V2 的节气和五行加成由服务端 lib/fortune 单独计算。
  */
+import { getLocalDateStr } from './identity';
+export { getLocalDateStr, isValidUid } from './identity';
 
 // ==================== 类型定义 ====================
 
@@ -23,23 +24,6 @@ export interface PullSimResult {
     pullCount: number;
 }
 
-export interface DailyFortuneData {
-    userId: string;
-    date: string;
-    seed: number;
-    luckScore: number;
-    luckyElement: WutheringElement;
-    luckLevel: string;
-    recommendation: string;
-    simulatedPull: PullSimResult;
-}
-
-export interface TrendDataPoint {
-    date: string;
-    score: number;
-    label: string;
-}
-
 // ==================== 常量 ====================
 
 const WUTHERING_ELEMENTS: WutheringElement[] = [
@@ -57,7 +41,10 @@ const DAILY_PULL_COUNT = 70;
 
 // ==================== 卡池数据 ====================
 
-/** 五星UP候选池（每日UP结果由种子决定） */
+/**
+ * 五星UP候选池（每日UP结果由种子决定）。
+ * 相里要是限定角色，原版误放在常驻池，2026-12-19 移到本池末尾；只改变角色名，出货序列不变（见 tests/fortune-pulls.test.ts）。
+ */
 const UP_FIVE_STAR_POOL: Record<string, string> = {
     '今汐': 'jinhsi',
     '折枝': 'zhezhi',
@@ -67,10 +54,11 @@ const UP_FIVE_STAR_POOL: Record<string, string> = {
     '洛可可': 'roccia',
     '菲比': 'phoebe',
     '赞妮': 'zani',
-    '卡提希娅': 'cantarella',
+    '卡提希娅': 'cartethyia',
     '布兰特': 'brant',
     '露帕': 'lupa',
     '奥古斯塔': 'augusta',
+    '相里要': 'xiangli-yao',
 };
 
 /** 五星常驻池（歪了的时候出这些） */
@@ -80,7 +68,6 @@ const OFF_BANNER_FIVE_STAR_POOL: Record<string, string> = {
     '凌阳': 'lingyang',
     '鉴心': 'jianxin',
     '卡卡罗': 'calcharo',
-    '相里要': 'xiangli-yao',
 };
 
 /** 四星共鸣者池 */
@@ -107,33 +94,15 @@ export function getCharacterImageSlug(name: string): string | undefined {
     );
 }
 
-// ==================== 日期工具 ====================
-
-/** UID 校验：6-12 位纯数字 */
-export function isValidUid(value: string): boolean {
-    return /^\d{6,12}$/.test(value);
-}
-
-/**
- * 本地时区日期字符串 YYYY-MM-DD。
- * 全站统一用本地日期而非 UTC：运势应在用户当地午夜翻转，
- * 而不是 UTC 午夜（对中国用户即早上 8 点）。
- */
-export function getLocalDateStr(date?: Date): string {
-    const d = date ?? new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-}
-
 // ==================== 哈希与随机数生成 ====================
 
 /**
  * 简单的字符串哈希函数 (djb2变体 + 混淆)
  * 将 userId + date 转换为数字种子
+ * 注意：末步 `(hash >> 16) ^ hash` 是有符号右移，结果最高位恒为 0，实际取值 0…2^31−1。
+ * 需要落点时取模；当 [0, 1) 小数用须除以 2^31，除以 2^32 只会落在前一半。
  */
-function hashToSeed(str: string): number {
+export function hashToSeed(str: string): number {
     let hash = 5381;
 
     for (let i = 0; i < str.length; i++) {
@@ -302,94 +271,20 @@ export function getDailySeed(userId: string, date?: string): number {
 }
 
 /**
- * 获取运势等级文字
+ * 原始随机流前三项的顺序决定历史七十连，任何签文或择时均不得插入。
+ * luckScore 是 V1 的日分原值，V2 日分改由七十连手气折算（lib/pullLuck），这里仍须照常取出以保持顺序。
  */
-function getLuckLevel(score: number): string {
-    if (score >= 90) return '🌟 超吉 - 天命所归！';
-    if (score >= 75) return '✨ 大吉 - 欧气护体！';
-    if (score >= 60) return '🍀 中吉 - 小有运气';
-    if (score >= 40) return '😊 小吉 - 平稳度日';
-    if (score >= 25) return '😐 平 - 中规中矩';
-    if (score >= 10) return '😔 小凶 - 稍有不顺';
-    return '💀 大凶 - 今日宜挂机';
-}
-
-/**
- * 获取运势建议
- */
-function getRecommendation(score: number, element: WutheringElement): string {
-    if (score >= 75) {
-        return `今天欧气满满！推荐使用【${element}】属性角色，适合抽卡！`;
-    }
-    if (score >= 50) {
-        return `运势尚可，使用【${element}】属性角色可能带来好运。`;
-    }
-    if (score >= 25) {
-        return `今日运势一般，建议专注日常任务，佩戴【${element}】角色转运。`;
-    }
-    return `今日不宜抽卡！建议挂机刷声骸，多用【${element}】角色积攒人品。`;
-}
-
-/**
- * 获取今日完整运势
- * @param userId 用户ID
- */
-export function getDailyFortune(userId: string): DailyFortuneData {
-    const date = getLocalDateStr();
+export function getDailyBase(userId: string, date: string) {
     const seed = getDailySeed(userId, date);
-
-    // 使用种子生成各项数据
     const rng = new SeededRNG(seed);
     const luckScore = rng.nextInt(0, 100);
     const luckyElement = rng.pick(WUTHERING_ELEMENTS);
-
-    // 模拟抽卡
     const gachaSeed = rng.nextInt(1, 2147483647);
-    const simulator = new SeededGachaSimulator(gachaSeed);
-    const simulatedPull = simulator.pullSimulated(DAILY_PULL_COUNT);
-
-    return {
-        userId,
-        date,
-        seed,
-        luckScore,
-        luckyElement,
-        luckLevel: getLuckLevel(luckScore),
-        recommendation: getRecommendation(luckScore, luckyElement),
-        simulatedPull,
-    };
+    return { seed, luckScore, luckyElement, gachaSeed };
 }
 
-/**
- * 获取指定日期的运势分数
- */
-export function getFortuneForDate(userId: string, date: string): number {
-    const seed = getDailySeed(userId, date);
-    const rng = new SeededRNG(seed);
-    return rng.nextInt(0, 100);
-}
-
-/**
- * 生成运势趋势数据 (过去2天 + 今天 + 未来4天)
- */
-export function generateTrendData(userId: string): TrendDataPoint[] {
-    const today = new Date();
-    const data: TrendDataPoint[] = [];
-
-    const dayLabels = ['前天', '昨天', '今天', '明天', '后天', '大后天', '第四天'];
-
-    for (let i = -2; i <= 4; i++) {
-        const date = new Date(today);
-        date.setDate(date.getDate() + i);
-        const dateStr = getLocalDateStr(date);
-        const score = getFortuneForDate(userId, dateStr);
-
-        data.push({
-            date: dateStr,
-            score,
-            label: dayLabels[i + 2],
-        });
-    }
-
-    return data;
+/** 模拟严格使用报告日，避免跨午夜或重放历史分享时错位。 */
+export function getDailyPulls(userId: string, date: string): PullSimResult {
+    const { gachaSeed } = getDailyBase(userId, date);
+    return new SeededGachaSimulator(gachaSeed).pullSimulated(DAILY_PULL_COUNT);
 }
